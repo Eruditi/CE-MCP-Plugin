@@ -45,12 +45,13 @@ python mcp_cheatengine.py
 
 ### 指令支持
 
-本插件支持**75个命令**，涵盖以下功能类别：
+本插件支持**77个命令**，涵盖以下功能类别：
 
 #### 基础功能
 - **SHOW_MESSAGE**: 显示消息框
 - **PAUSE_PROCESS**: 暂停目标进程
 - **UNPAUSE_PROCESS**: 恢复目标进程
+- **CLOSE_CE**: 关闭 Cheat Engine
 
 #### 内存操作
 - **READ_MEMORY**: 读取内存，格式：`READ_MEMORY:address,type`
@@ -80,66 +81,65 @@ python mcp_cheatengine.py
 - **SPEEDHACK**: 设置游戏速度，格式：`SPEEDHACK:speed_value`
 
 #### 高级功能
-- **GET_ADDRESS_FROM_POINTER**: 通过基址和偏移获取最终地址
-- **ADDRESS_TO_NAME**: 将地址转换为符号名称
-- **NAME_TO_ADDRESS**: 将符号名称转换为地址
-- **PREVIOUS_OPCODE**: 获取指定地址的前一条指令
-- **NEXT_OPCODE**: 获取指定地址的下一条指令
-- **SET_BREAKPOINT**: 设置断点
-- **REMOVE_BREAKPOINT**: 移除断点
-- **CONTINUE_FROM_BREAKPOINT**: 从断点继续执行
+- **GET_ADDRESS_FROM_POINTER**: 通过基址和多级偏移获取最终地址，格式：`GET_ADDRESS_FROM_POINTER:base_address,offset_count,offset1,offset2,...`
+- **ADDRESS_TO_NAME**: 将地址转换为符号名称，格式：`ADDRESS_TO_NAME:address`
+- **NAME_TO_ADDRESS**: 将符号名称转换为地址，格式：`NAME_TO_ADDRESS:name`
+- **PREVIOUS_OPCODE**: 获取指定地址的前一条指令，格式：`PREVIOUS_OPCODE:address`
+- **NEXT_OPCODE**: 获取指定地址的下一条指令，格式：`NEXT_OPCODE:address`
+- **SET_BREAKPOINT**: 设置断点，格式：`SET_BREAKPOINT:address,size,trigger`
+- **REMOVE_BREAKPOINT**: 移除断点，格式：`REMOVE_BREAKPOINT:address`
+- **CONTINUE_FROM_BREAKPOINT**: 从断点继续执行，格式：`CONTINUE_FROM_BREAKPOINT:continue_option`
 
 #### 内存表管理（18个命令）
-- **CREATE_TABLE_ENTRY**: 创建新的内存表条目
-- **GET_TABLE_ENTRY**: 获取内存表条目
-- **SET_ENTRY_DESCRIPTION**: 设置条目描述
-- **GET_ENTRY_DESCRIPTION**: 获取条目描述
-- **SET_ENTRY_ADDRESS**: 设置条目地址
-- **GET_ENTRY_ADDRESS**: 获取条目地址
-- **SET_ENTRY_TYPE**: 设置条目类型
-- **GET_ENTRY_TYPE**: 获取条目类型
-- **SET_ENTRY_VALUE**: 设置条目值
-- **GET_ENTRY_VALUE**: 获取条目值
-- **SET_ENTRY_SCRIPT**: 设置条目脚本
-- **GET_ENTRY_SCRIPT**: 获取条目脚本
-- **SET_ENTRY_COLOR**: 设置条目颜色
-- **FREEZE_ENTRY**: 冻结条目
-- **UNFREEZE_ENTRY**: 解冻条目
-- **IS_ENTRY_FROZEN**: 检查条目是否冻结
+- **CREATE_TABLE_ENTRY**: 创建新的内存表条目，格式：`CREATE_TABLE_ENTRY`
+- **GET_TABLE_ENTRY**: 按描述获取内存表条目，格式：`GET_TABLE_ENTRY:description`
+- **MEMREC_SETDESCRIPTION**: 设置条目描述，格式：`MEMREC_SETDESCRIPTION:memrec_pointer,description`
+- **MEMREC_GETDESCRIPTION**: 获取条目描述，格式：`MEMREC_GETDESCRIPTION:memrec_pointer`
+- **MEMREC_SETADDRESS**: 设置条目地址，格式：`MEMREC_SETADDRESS:memrec_pointer,address,offset_count,offset1,...`
+- **MEMREC_GETADDRESS**: 获取条目地址，格式：`MEMREC_GETADDRESS:memrec_pointer`
+- **MEMREC_SETTYPE**: 设置条目类型，格式：`MEMREC_SETTYPE:memrec_pointer,vtype`
+- **MEMREC_GETTYPE**: 获取条目类型，格式：`MEMREC_GETTYPE:memrec_pointer`
+- **MEMREC_SETVALUE**: 设置条目值，格式：`MEMREC_SETVALUE:memrec_pointer,value`
+- **MEMREC_GETVALUE**: 获取条目值，格式：`MEMREC_GETVALUE:memrec_pointer`
+- **MEMREC_SETSCRIPT**: 设置条目脚本，格式：`MEMREC_SETSCRIPT:memrec_pointer,script`
+- **MEMREC_GETSCRIPT**: 获取条目脚本，格式：`MEMREC_GETSCRIPT:memrec_pointer`
+- **MEMREC_SETCOLOR**: 设置条目颜色，格式：`MEMREC_SETCOLOR:memrec_pointer,color`
+- **MEMREC_FREEZE**: 冻结条目，格式：`MEMREC_FREEZE:memrec_pointer,direction`
+- **MEMREC_UNFREEZE**: 解冻条目，格式：`MEMREC_UNFREEZE:memrec_pointer`
+- **MEMREC_ISFROZEN**: 检查条目是否冻结，格式：`MEMREC_ISFROZEN:memrec_pointer`
 - **MEMREC_APPENDTOENTRY**: 追加到条目
-- **DELETE_ENTRY**: 删除条目
+- **MEMREC_DELETE**: 删除条目
 
-#### 窗口管理（11个命令）
+#### 窗口管理（8个命令）
 - **GET_MAIN_WINDOW_HANDLE**: 获取主窗口句柄
 - **HIDE_ALL_CE_WINDOWS**: 隐藏所有CE窗口
 - **UNHIDE_MAIN_CE_WINDOW**: 显示主CE窗口
 - **MESSAGE_DIALOG**: 显示消息对话框
-- **CLOSE_CE**: 关闭Cheat Engine
+- **CREATE_FORM**: 创建表单
 - **FORM_CENTER_SCREEN**: 表单居中
 - **FORM_HIDE**: 隐藏表单
 - **FORM_SHOW**: 显示表单
-- **IMAGE_LOAD_IMAGE_FROM_FILE**: 从文件加载图像
-- **IMAGE_TRANSPARENT**: 设置图像透明度
-- **IMAGE_STRETCH**: 拉伸图像
 
-#### UI控件管理（13个命令）
+#### UI控件管理（19个命令）
 - **CREATE_PANEL**: 创建面板
 - **CREATE_BUTTON**: 创建按钮
 - **CREATE_LABEL**: 创建标签
 - **CREATE_EDIT**: 创建编辑框
-- **CREATE_COMBO_BOX**: 创建下拉框
-- **CREATE_CHECK_BOX**: 创建复选框
+- **CREATE_IMAGE**: 创建图像控件
+- **IMAGE_LOAD_IMAGE_FROM_FILE**: 从文件加载图像
+- **IMAGE_TRANSPARENT**: 设置图像透明度
+- **IMAGE_STRETCH**: 拉伸图像
+- **SET_CAPTION**: 设置控件标题
+- **GET_CAPTION**: 获取控件标题
+- **SET_POSITION**: 设置控件位置
+- **GET_POSITION**: 获取控件位置
+- **SET_SIZE**: 设置控件大小
+- **GET_SIZE**: 获取控件大小
+- **DESTROY_OBJECT**: 销毁对象
 - **CREATE_TIMER**: 创建定时器
 - **TIMER_SET_INTERVAL**: 设置定时器间隔
 - **CREATE_MEMO**: 创建备忘录
 - **CREATE_GROUP_BOX**: 创建分组框
-- **CONTROL_SET_CAPTION**: 设置控件标题
-- **CONTROL_GET_CAPTION**: 获取控件标题
-- **CONTROL_SET_POSITION**: 设置控件位置
-- **CONTROL_GET_POSITION**: 获取控件位置
-- **CONTROL_SET_SIZE**: 设置控件大小
-- **CONTROL_GET_SIZE**: 获取控件大小
-- **DESTROY_OBJECT**: 销毁对象
 
 #### 其他功能
 - **LOAD_MODULE**: 加载模块
@@ -222,7 +222,7 @@ print(result)
 
 ```
 CE-MCP-Plugin/
-├── CE-MCP-Plugin.c          # 主源代码文件（1611行，75个命令）
+├── CE-MCP-Plugin.c          # 主源代码文件（1684行，77个命令）
 ├── CE-MCP-Plugin.def        # DLL导出函数定义
 ├── CE-MCP-Plugin.sln        # Visual Studio解决方案
 ├── CE-MCP-Plugin.vcxproj    # Visual Studio项目文件
@@ -281,13 +281,6 @@ void ExecuteAICommand(AICommand* cmd) {
 本项目采用MIT许可证，详见LICENSE文件。
 
 ## 更新日志
-
-### v1.1 (2026-12-04)
-- 新增 Python MCP Server 完整版（`mcp_server/`），提供 175 个 tools
-- 内置完整内存扫描：`scan_all` / `next_scan` / `get_scan_results`
-- 支持 AOB 特征码扫描、持久扫描、指针重扫描
-- 支持结构剖析与深度调试（硬件断点、DBVM watch）
-- README 新增「两种实现」对比章节，说明 C 插件与 Python 版的定位与选型
 
 ### v1.0 (2026-01-04)
 - 初始版本发布
