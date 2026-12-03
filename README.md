@@ -6,6 +6,35 @@ Cheat Engine MCP (Memory Cheat Plugin) - AI Integration Plugin for Cheat Engine
 
 CE-MCP-Plugin是一个为Cheat Engine开发的AI集成插件，允许Cheat Engine与外部AI工具建立稳定连接，接收并执行AI发送的指令。该插件为Cheat Engine提供了AI驱动的内存修改和游戏作弊功能。
 
+## 两种实现
+
+本仓库提供两种 CE 的 MCP 接入方式，按需选择：
+
+| | C 插件（本目录根） | Python Server（`mcp_server/`） |
+| --- | --- | --- |
+| 形态 | CE 原生 C 插件，进程内运行 | FastMCP server + CE 内 Lua bridge |
+| 通信 | 自定义 TCP / 文本协议 | MCP stdio ↔ 命名管道（或 TCP relay）↔ Lua |
+| 指令/工具数 | 77 命令 | **175 tools** |
+| 内存扫描（scan） | ❌ 无 | ✅ `scan_all` / `next_scan` / `get_scan_results` |
+| AOB / 特征码扫描 | ❌ 无 | ✅ `aob_scan` / `aob_scan_unique` / `aob_scan_module` |
+| 持久扫描 / 指针扫描 | ❌ 无 | ✅ `persistent_scan_*` / `pointer_rescan` |
+| 结构剖析 / 深度调试 | 基础 | ✅ `dissect_structure` / 硬件断点 / DBVM watch |
+
+- **要 AI 驱动的"按数值找地址"（scan）** → 用 `mcp_server/` 的 Python 版，scan 是 CE Lua 引擎原生能力，开箱即用。
+- **要轻量进程内接入、自定义协议** → 用根目录的 C 插件。
+
+Python 版快速开始：
+
+```bash
+cd mcp_server
+pip install -r requirements.txt        # mcp + pywin32
+# 1) 在 Cheat Engine 里加载 ce_mcp_bridge.lua 并启动 bridge
+# 2) 运行 MCP server（stdio）
+python mcp_cheatengine.py
+```
+
+跨主机 / WSL / 容器场景用 `ce_tcp_relay.py` 把命名管道转成 TCP。
+
 ## 功能特性
 
 ### AI连接功能
@@ -209,6 +238,14 @@ CE-MCP-Plugin/
 ├── luaconf.h                # Lua配置头文件
 ├── example-c.vcproj         # 示例项目文件
 ├── example-c.vcxproj.filters # 示例项目过滤器
+├── mcp_server/              # Python MCP Server（完整版，175 tools，含 scan）
+│   ├── mcp_cheatengine.py   # FastMCP server 主程序
+│   ├── ce_mcp_bridge.lua    # CE 内 Lua bridge（命名管道）
+│   ├── ce_tcp_relay.py      # 命名管道转 TCP 中继（跨主机/WSL）
+│   ├── requirements.txt     # Python 依赖（mcp + pywin32）
+│   ├── requirements-tcp.txt # TCP relay 依赖
+│   ├── test_mcp.py          # MCP server 测试
+│   └── test_pointer_parse.lua # 指针解析测试
 └── README.md                # 项目文档
 ```
 
