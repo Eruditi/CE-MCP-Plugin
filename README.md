@@ -282,6 +282,13 @@ void ExecuteAICommand(AICommand* cmd) {
 
 ## 更新日志
 
+### v1.1 (2026-12-04)
+- 新增 Python MCP Server 完整版（`mcp_server/`），提供 175 个 tools
+- 内置完整内存扫描：`scan_all` / `next_scan` / `get_scan_results`
+- 支持 AOB 特征码扫描、持久扫描、指针重扫描
+- 支持结构剖析与深度调试（硬件断点、DBVM watch）
+- README 新增「两种实现」对比章节，说明 C 插件与 Python 版的定位与选型
+
 ### v1.0 (2026-01-04)
 - 初始版本发布
 - 实现AI连接功能
