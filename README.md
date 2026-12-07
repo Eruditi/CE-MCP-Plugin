@@ -26,6 +26,13 @@ CE-MCP-Plugin是一个为Cheat Engine开发的AI集成插件，允许Cheat Engin
 - **要 AI 驱动的"按数值找地址"（scan）** → 用 `mcp_server/` 的 Python 版，scan 是 CE Lua 引擎原生能力，开箱即用。
 - **要轻量进程内接入、自定义协议** → 用根目录的 C 插件。
 
+## 能力亮点
+
+- **双实现**：C 原生进程内插件（77 命令，轻量）与 Python FastMCP Server（175 tools，功能完整）按需选型或并用
+- **扫描全链路**：`scan_all` / `next_scan` 内存扫描、AOB 特征码扫描、持久扫描（persistent scan）、指针重扫描（pointer rescan）
+- **深度调试**：结构剖析（`dissect_structure`）、硬件断点、DBVM watch
+- **接入灵活**：MCP stdio ↔ 命名管道 / TCP relay，适配 Claude Desktop、Cursor 等主流 MCP 客户端
+
 Python 版快速开始：
 
 ```bash
