@@ -286,6 +286,10 @@ void ExecuteAICommand(AICommand* cmd) {
 4. 建议在测试环境中使用，避免在在线游戏中使用
 5. 使用时请遵守相关法律法规
 
+## 参与贡献
+
+欢迎 PR！从翻译文档、补客户端接入示例，到修 bug、加功能都可以。怎么上手见 [CONTRIBUTING.md](CONTRIBUTING.md)，适合上手的任务在 [good first issue](https://github.com/Eruditi/CE-MCP-Plugin/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) 清单里。
+
 ## 许可证
 
 本项目采用MIT许可证，详见LICENSE文件。
