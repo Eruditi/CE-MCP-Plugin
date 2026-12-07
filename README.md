@@ -6,6 +6,9 @@ Cheat Engine MCP (Memory Cheat Plugin) - AI Integration Plugin for Cheat Engine
 
 CE-MCP-Plugin是一个为Cheat Engine开发的AI集成插件，允许Cheat Engine与外部AI工具建立稳定连接，接收并执行AI发送的指令。该插件为Cheat Engine提供了AI驱动的内存修改和游戏作弊功能。
 
+
+> 💡 **如果这个插件帮到了你**——给仓库点个 **⭐ Star**，并 [关注作者 @Eruditi](https://github.com/Eruditi)：
+> MCP 工具生态持续更新中，新版本与新项目发布第一时间可见。
 ## 两种实现
 
 本仓库提供两种 CE 的 MCP 接入方式，按需选择：
