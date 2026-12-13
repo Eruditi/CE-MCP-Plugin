@@ -9,6 +9,10 @@ updates:
       python-deps:
         patterns:
           - "*"
+    ignore:
+      # mcp 2.x removed mcp.server.fastmcp; mcp_cheatengine.py still imports it
+      - dependency-name: "mcp"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
