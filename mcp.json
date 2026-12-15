@@ -1,11 +1,9 @@
-
 {
   "name": "CE-MCP-Plugin",
   "version": "1.0.0",
   "description": "Cheat Engine MCP (Memory Cheat Plugin) - AI Integration Plugin for Cheat Engine",
   "author": "Eruditi",
   "license": "MIT",
-  
   "mcp": {
     "type": "plugin",
     "protocol_version": "1.0",
@@ -24,9 +22,8 @@
       "window_management": true
     }
   },
-
   "commands": {
-    "count": 75,
+    "count": 77,
     "categories": [
       {
         "name": "basic",
@@ -239,98 +236,98 @@
           {
             "name": "CREATE_TABLE_ENTRY",
             "description": "创建新的内存表条目",
-            "syntax": "CREATE_TABLE_ENTRY:description,address,type",
-            "example": "CREATE_TABLE_ENTRY:Health,0x00400000,4"
+            "syntax": "CREATE_TABLE_ENTRY",
+            "example": "CREATE_TABLE_ENTRY"
           },
           {
             "name": "GET_TABLE_ENTRY",
             "description": "获取内存表条目",
-            "syntax": "GET_TABLE_ENTRY:index",
-            "example": "GET_TABLE_ENTRY:0"
+            "syntax": "GET_TABLE_ENTRY:description",
+            "example": "GET_TABLE_ENTRY:Health"
           },
           {
-            "name": "SET_ENTRY_DESCRIPTION",
+            "name": "MEMREC_SETDESCRIPTION",
             "description": "设置条目描述",
-            "syntax": "SET_ENTRY_DESCRIPTION:index,description",
-            "example": "SET_ENTRY_DESCRIPTION:0,Health"
+            "syntax": "MEMREC_SETDESCRIPTION:memrec_pointer,description",
+            "example": "MEMREC_SETDESCRIPTION:0x12345678,Health"
           },
           {
-            "name": "GET_ENTRY_DESCRIPTION",
+            "name": "MEMREC_GETDESCRIPTION",
             "description": "获取条目描述",
-            "syntax": "GET_ENTRY_DESCRIPTION:index",
-            "example": "GET_ENTRY_DESCRIPTION:0"
+            "syntax": "MEMREC_GETDESCRIPTION:memrec_pointer",
+            "example": "MEMREC_GETDESCRIPTION:0x12345678"
           },
           {
-            "name": "SET_ENTRY_ADDRESS",
+            "name": "MEMREC_SETADDRESS",
             "description": "设置条目地址",
-            "syntax": "SET_ENTRY_ADDRESS:index,address",
-            "example": "SET_ENTRY_ADDRESS:0,0x00400000"
+            "syntax": "MEMREC_SETADDRESS:memrec_pointer,address,offset_count,offset1,offset2,...",
+            "example": "MEMREC_SETADDRESS:0x12345678,0x00400000,2,0x10,0x20"
           },
           {
-            "name": "GET_ENTRY_ADDRESS",
+            "name": "MEMREC_GETADDRESS",
             "description": "获取条目地址",
-            "syntax": "GET_ENTRY_ADDRESS:index",
-            "example": "GET_ENTRY_ADDRESS:0"
+            "syntax": "MEMREC_GETADDRESS:memrec_pointer",
+            "example": "MEMREC_GETADDRESS:0x12345678"
           },
           {
-            "name": "SET_ENTRY_TYPE",
+            "name": "MEMREC_SETTYPE",
             "description": "设置条目类型",
-            "syntax": "SET_ENTRY_TYPE:index,type",
-            "example": "SET_ENTRY_TYPE:0,4"
+            "syntax": "MEMREC_SETTYPE:memrec_pointer,vtype",
+            "example": "MEMREC_SETTYPE:0x12345678,4"
           },
           {
-            "name": "GET_ENTRY_TYPE",
+            "name": "MEMREC_GETTYPE",
             "description": "获取条目类型",
-            "syntax": "GET_ENTRY_TYPE:index",
-            "example": "GET_ENTRY_TYPE:0"
+            "syntax": "MEMREC_GETTYPE:memrec_pointer",
+            "example": "MEMREC_GETTYPE:0x12345678"
           },
           {
-            "name": "SET_ENTRY_VALUE",
+            "name": "MEMREC_SETVALUE",
             "description": "设置条目值",
-            "syntax": "SET_ENTRY_VALUE:index,value",
-            "example": "SET_ENTRY_VALUE:0,100"
+            "syntax": "MEMREC_SETVALUE:memrec_pointer,value",
+            "example": "MEMREC_SETVALUE:0x12345678,100"
           },
           {
-            "name": "GET_ENTRY_VALUE",
+            "name": "MEMREC_GETVALUE",
             "description": "获取条目值",
-            "syntax": "GET_ENTRY_VALUE:index",
-            "example": "GET_ENTRY_VALUE:0"
+            "syntax": "MEMREC_GETVALUE:memrec_pointer",
+            "example": "MEMREC_GETVALUE:0x12345678"
           },
           {
-            "name": "SET_ENTRY_SCRIPT",
+            "name": "MEMREC_SETSCRIPT",
             "description": "设置条目脚本",
-            "syntax": "SET_ENTRY_SCRIPT:index,script",
-            "example": "SET_ENTRY_SCRIPT:0,cmp eax,100"
+            "syntax": "MEMREC_SETSCRIPT:memrec_pointer,script",
+            "example": "MEMREC_SETSCRIPT:0x12345678,nop"
           },
           {
-            "name": "GET_ENTRY_SCRIPT",
+            "name": "MEMREC_GETSCRIPT",
             "description": "获取条目脚本",
-            "syntax": "GET_ENTRY_SCRIPT:index",
-            "example": "GET_ENTRY_SCRIPT:0"
+            "syntax": "MEMREC_GETSCRIPT:memrec_pointer",
+            "example": "MEMREC_GETSCRIPT:0x12345678"
           },
           {
-            "name": "SET_ENTRY_COLOR",
+            "name": "MEMREC_SETCOLOR",
             "description": "设置条目颜色",
-            "syntax": "SET_ENTRY_COLOR:index,color",
-            "example": "SET_ENTRY_COLOR:0,0xFF0000"
+            "syntax": "MEMREC_SETCOLOR:memrec_pointer,color",
+            "example": "MEMREC_SETCOLOR:0x12345678,0xFF0000"
           },
           {
-            "name": "FREEZE_ENTRY",
+            "name": "MEMREC_FREEZE",
             "description": "冻结条目",
-            "syntax": "FREEZE_ENTRY:index",
-            "example": "FREEZE_ENTRY:0"
+            "syntax": "MEMREC_FREEZE:memrec_pointer,direction",
+            "example": "MEMREC_FREEZE:0x12345678,1"
           },
           {
-            "name": "UNFREEZE_ENTRY",
+            "name": "MEMREC_UNFREEZE",
             "description": "解冻条目",
-            "syntax": "UNFREEZE_ENTRY:index",
-            "example": "UNFREEZE_ENTRY:0"
+            "syntax": "MEMREC_UNFREEZE:memrec_pointer",
+            "example": "MEMREC_UNFREEZE:0x12345678"
           },
           {
-            "name": "IS_ENTRY_FROZEN",
+            "name": "MEMREC_ISFROZEN",
             "description": "检查条目是否冻结",
-            "syntax": "IS_ENTRY_FROZEN:index",
-            "example": "IS_ENTRY_FROZEN:0"
+            "syntax": "MEMREC_ISFROZEN:memrec_pointer",
+            "example": "MEMREC_ISFROZEN:0x12345678"
           },
           {
             "name": "MEMREC_APPENDTOENTRY",
@@ -339,10 +336,10 @@
             "example": "MEMREC_APPENDTOENTRY:0,1"
           },
           {
-            "name": "DELETE_ENTRY",
+            "name": "MEMREC_DELETE",
             "description": "删除条目",
-            "syntax": "DELETE_ENTRY:index",
-            "example": "DELETE_ENTRY:0"
+            "syntax": "MEMREC_DELETE:memrec_pointer",
+            "example": "MEMREC_DELETE:0x12345678"
           }
         ]
       },
@@ -415,6 +412,12 @@
             "description": "拉伸图像",
             "syntax": "IMAGE_STRETCH:image_control_handle,stretch",
             "example": "IMAGE_STRETCH:0x00200000,true"
+          },
+          {
+            "name": "CREATE_FORM",
+            "description": "创建表单",
+            "syntax": "CREATE_FORM",
+            "example": "CREATE_FORM"
           }
         ]
       },
@@ -447,18 +450,6 @@
             "example": "CREATE_EDIT:10,10,200,30,Enter text"
           },
           {
-            "name": "CREATE_COMBO_BOX",
-            "description": "创建下拉框",
-            "syntax": "CREATE_COMBO_BOX:x,y,width,height,options",
-            "example": "CREATE_COMBO_BOX:10,10,200,30,Option1|Option2|Option3"
-          },
-          {
-            "name": "CREATE_CHECK_BOX",
-            "description": "创建复选框",
-            "syntax": "CREATE_CHECK_BOX:x,y,width,height,caption",
-            "example": "CREATE_CHECK_BOX:10,10,100,30,Enable"
-          },
-          {
             "name": "CREATE_TIMER",
             "description": "创建定时器",
             "syntax": "CREATE_TIMER:interval,callback",
@@ -483,46 +474,52 @@
             "example": "CREATE_GROUP_BOX:10,10,200,100,Settings"
           },
           {
-            "name": "CONTROL_SET_CAPTION",
+            "name": "SET_CAPTION",
             "description": "设置控件标题",
-            "syntax": "CONTROL_SET_CAPTION:control_handle,caption",
-            "example": "CONTROL_SET_CAPTION:0x00400000,New Title"
+            "syntax": "SET_CAPTION:control_pointer,caption",
+            "example": "SET_CAPTION:0x00100000,Health"
           },
           {
-            "name": "CONTROL_GET_CAPTION",
+            "name": "GET_CAPTION",
             "description": "获取控件标题",
-            "syntax": "CONTROL_GET_CAPTION:control_handle",
-            "example": "CONTROL_GET_CAPTION:0x00400000"
+            "syntax": "GET_CAPTION:control_pointer",
+            "example": "GET_CAPTION:0x00100000"
           },
           {
-            "name": "CONTROL_SET_POSITION",
+            "name": "SET_POSITION",
             "description": "设置控件位置",
-            "syntax": "CONTROL_SET_POSITION:control_handle,x,y",
-            "example": "CONTROL_SET_POSITION:0x00400000,20,20"
+            "syntax": "SET_POSITION:control_pointer,x,y",
+            "example": "SET_POSITION:0x00100000,10,10"
           },
           {
-            "name": "CONTROL_GET_POSITION",
+            "name": "GET_POSITION",
             "description": "获取控件位置",
-            "syntax": "CONTROL_GET_POSITION:control_handle",
-            "example": "CONTROL_GET_POSITION:0x00400000"
+            "syntax": "GET_POSITION:control_pointer",
+            "example": "GET_POSITION:0x00100000"
           },
           {
-            "name": "CONTROL_SET_SIZE",
+            "name": "SET_SIZE",
             "description": "设置控件大小",
-            "syntax": "CONTROL_SET_SIZE:control_handle,width,height",
-            "example": "CONTROL_SET_SIZE:0x00400000,150,50"
+            "syntax": "SET_SIZE:control_pointer,width,height",
+            "example": "SET_SIZE:0x00100000,200,100"
           },
           {
-            "name": "CONTROL_GET_SIZE",
+            "name": "GET_SIZE",
             "description": "获取控件大小",
-            "syntax": "CONTROL_GET_SIZE:control_handle",
-            "example": "CONTROL_GET_SIZE:0x00400000"
+            "syntax": "GET_SIZE:control_pointer",
+            "example": "GET_SIZE:0x00100000"
           },
           {
             "name": "DESTROY_OBJECT",
             "description": "销毁对象",
             "syntax": "DESTROY_OBJECT:object_handle",
             "example": "DESTROY_OBJECT:0x00400000"
+          },
+          {
+            "name": "CREATE_IMAGE",
+            "description": "创建图像控件",
+            "syntax": "CREATE_IMAGE:owner_pointer",
+            "example": "CREATE_IMAGE:0x00100000"
           }
         ]
       },
@@ -564,40 +561,61 @@
       }
     ]
   },
-
   "lua_api": {
     "function": "aiSendCommand",
     "description": "通过Lua脚本向AI服务器发送命令",
     "syntax": "aiSendCommand(command_string)",
     "example": "aiSendCommand('READ_MEMORY:0x00400000,byte')"
   },
-
   "installation": {
     "dll_path": "CE-MCP-Plugin.dll",
     "target_directory": "Cheat Engine/plugins",
-    "supported_platforms": ["Win32", "x64"],
+    "supported_platforms": [
+      "Win32",
+      "x64"
+    ],
     "minimum_ce_version": "7.0",
-    "supported_os": ["Windows"]
+    "supported_os": [
+      "Windows"
+    ]
   },
-
   "compatibility": {
-    "cheat_engine_versions": ["7.0", "7.1", "7.2", "7.3", "7.4"],
-    "architecture": ["x86", "x64"],
-    "windows_versions": ["7", "8", "8.1", "10", "11"]
+    "cheat_engine_versions": [
+      "7.0",
+      "7.1",
+      "7.2",
+      "7.3",
+      "7.4"
+    ],
+    "architecture": [
+      "x86",
+      "x64"
+    ],
+    "windows_versions": [
+      "7",
+      "8",
+      "8.1",
+      "10",
+      "11"
+    ]
   },
-
   "build": {
     "visual_studio": "2022",
     "platform_toolset": "v143",
-    "configurations": ["Debug", "Release"],
-    "platforms": ["Win32", "x64"],
+    "configurations": [
+      "Debug",
+      "Release"
+    ],
+    "platforms": [
+      "Win32",
+      "x64"
+    ],
     "dependencies": [
       "lua53-32.lib",
       "lua53-64.lib",
       "ws2_32.lib"
     ]
   },
-
   "repository": {
     "url": "https://github.com/Eruditi/CE-MCP-Plugin",
     "issues": "https://github.com/Eruditi/CE-MCP-Plugin/issues",
