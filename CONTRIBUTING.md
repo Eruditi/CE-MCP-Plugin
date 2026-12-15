@@ -12,7 +12,7 @@
 **C 插件（仓库根目录）**——需要 MSVC 环境：
 
 - 用 Visual Studio 打开 `CE-MCP-Plugin.sln`
-- 缺 Lua 库时运行 `download_libs.bat`，或从 Cheat Engine 安装目录复制
+- 缺 Lua 库时从 Cheat Engine 安装目录复制 `lua53-32.lib` / `lua53-64.lib`；也可照 CI 的做法自建（`.github/workflows/msbuild.yml` 会下载 lua-5.3.6 源码，用 `cl /MT` + `lib` 生成同名静态库）。仓库里 4 个 Lua 头文件与之一致为 5.3.6，换版本时请头文件与库一起换
 - 保证编译通过，不引入新的编译警告（历史上的警告清理见 issue #1）
 
 ## 提 PR 前自检

@@ -242,7 +242,7 @@ CE-MCP-Plugin/
 ├── bla.cpp                  # 示例辅助文件
 ├── bla.h                    # 示例头文件
 ├── cepluginsdk.h            # Cheat Engine SDK头文件
-├── lua.h                    # Lua 5.3头文件
+├── lua.h                    # Lua 5.3.6 头文件（与 CI 链接的静态库同版本）
 ├── lualib.h                 # Lua标准库头文件
 ├── lauxlib.h                # Lua辅助库头文件
 ├── luaconf.h                # Lua配置头文件
