@@ -1,0 +1,37 @@
+name: Python Check
+
+on:
+  push:
+    paths:
+      - "mcp_server/**"
+      - ".github/workflows/python-check.yml"
+  pull_request:
+    paths:
+      - "mcp_server/**"
+      - ".github/workflows/python-check.yml"
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r mcp_server/requirements.txt ruff
+
+      - name: Byte-compile
+        run: python -m compileall -q mcp_server
+
+      # E9/F63/F7/F82 only: syntax errors, undefined names, bad placeholders.
+      # Broader style rules are intentionally out of scope for now.
+      - name: Lint (errors only)
+        run: ruff check --select E9,F63,F7,F82 mcp_server
+
+      # test_mcp.py drives a live Cheat Engine instance over the named pipe,
+      # so it is not run here; it stays a manual integration test.
