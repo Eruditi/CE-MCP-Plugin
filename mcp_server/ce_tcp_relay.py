@@ -137,6 +137,13 @@ class RelayHandler(socketserver.BaseRequestHandler):
 class RelayServer(socketserver.TCPServer):
     allow_reuse_address = True
 
+    def __init__(self, server_address, RequestHandlerClass, bind_and_activate=True):
+        # TCPServer is AF_INET by default, so an IPv6 loopback like ::1
+        # fails in getaddrinfo before a socket is ever created.
+        if ":" in str(server_address[0]):
+            self.address_family = socket.AF_INET6
+        super().__init__(server_address, RequestHandlerClass, bind_and_activate)
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(

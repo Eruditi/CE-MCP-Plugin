@@ -35,3 +35,9 @@ jobs:
 
       # test_mcp.py drives a live Cheat Engine instance over the named pipe,
       # so it is not run here; it stays a manual integration test.
+
+      - name: Install test dependencies
+        run: pip install pytest
+
+      - name: Relay unit tests
+        run: python -m pytest mcp_server/test_relay.py -q
