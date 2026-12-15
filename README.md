@@ -1,5 +1,7 @@
 # CE-MCP-Plugin
 
+[English](README_EN.md) | 中文
+
 Cheat Engine MCP (Memory Cheat Plugin) - AI Integration Plugin for Cheat Engine
 
 ## 项目简介
