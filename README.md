@@ -187,6 +187,8 @@ python mcp_cheatengine.py
 
 ## 使用说明
 
+> 走 MCP（stdio 或 TCP relay）接 Claude Desktop、Cursor、Cline 等客户端，配置见 [docs/mcp-clients.md](docs/mcp-clients.md)。
+
 ### 1. 配置AI服务器
 
 插件默认连接到`127.0.0.1:8888`地址。要修改AI服务器地址，请修改源代码中的以下变量：
