@@ -44,3 +44,5 @@ jobs:
           github_action_config.auto_review: "true"
           github_action_config.auto_describe: "true"
           github_action_config.auto_improve: "false"
+          # PR-Agent 默认跳过 synchronize，这里显式加上，PR 更新后才会重评
+          github_action_config.pr_actions: '["opened", "reopened", "synchronize", "ready_for_review"]'
