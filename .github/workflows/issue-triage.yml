@@ -19,11 +19,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: 未配置 PR_AGENT_KEY
+        if: env.PR_AGENT_KEY == ''
+        run: |
+          echo "::warning title=议题自动回复未运行::未配置 secrets.PR_AGENT_KEY，本条议题不会有自动回复"
+          echo "### ⚠️ 没有配置 PR_AGENT_KEY，本条议题没有自动回复" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Classify and reply
         if: env.PR_AGENT_KEY != ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LLM_KEY: ${{ secrets.PR_AGENT_KEY }}
           API_BASE: "https://token.sensenova.cn/v1"
-          MODEL: "sensenova-6.8-flash-lite"
+          MODEL: "sensenova-6.9-flash"
         run: python .github/scripts/issue_triage.py
