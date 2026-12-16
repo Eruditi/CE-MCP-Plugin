@@ -35,15 +35,22 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python .github/scripts/pr_metadata.py
 
+      # 没配 key 时必须看得见：以前是静默跳过，运行显示 success 但根本没评审（假绿）
+      - name: 未配置 PR_AGENT_KEY
+        if: env.PR_AGENT_KEY == ''
+        run: |
+          echo "::warning title=PR Agent 未运行::未配置 secrets.PR_AGENT_KEY，本次没有评审意见"
+          echo "### ⚠️ 没有配置 PR_AGENT_KEY，本次没有评审意见" >> "$GITHUB_STEP_SUMMARY"
+
       - name: PR Agent
-        # 没配 key 时安静跳过，不留红灯
         if: env.PR_AGENT_KEY != ''
         uses: the-pr-agent/pr-agent@e34269a5faca6de7c5ef29b0a8eee417ee3019d0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OPENAI__KEY: ${{ secrets.PR_AGENT_KEY }}
           OPENAI__API_BASE: "https://token.sensenova.cn/v1"
-          config.model: "openai/sensenova-6.8-flash-lite"
+          # 6.8-flash-lite 配 reasoning_effort=none 时，长提示会挂 200s（实测）
+          config.model: "openai/sensenova-6.9-flash"
           # 该模型不在 PR-Agent/LiteLLM 的模型表里，必须显式给输入上限，
           # 否则报 "Unable to resolve a positive input-token limit"。
           # 262144 取自服务商 /v1/models 的 context_length。
