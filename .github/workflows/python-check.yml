@@ -4,10 +4,12 @@ on:
   push:
     paths:
       - "mcp_server/**"
+      - "mcp.json"
       - ".github/workflows/python-check.yml"
   pull_request:
     paths:
       - "mcp_server/**"
+      - "mcp.json"
       - ".github/workflows/python-check.yml"
 
 jobs:
@@ -40,4 +42,4 @@ jobs:
         run: pip install pytest
 
       - name: Relay unit tests
-        run: python -m pytest mcp_server/test_relay.py -q
+        run: python -m pytest mcp_server/test_relay.py mcp_server/test_manifest.py -q
