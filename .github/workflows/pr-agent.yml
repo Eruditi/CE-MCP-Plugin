@@ -16,12 +16,8 @@ on:
 
 jobs:
   pr_agent:
-    if: >
-      github.event.sender.type != 'Bot' &&
-      (
-        (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
-        (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == github.repository_owner)
-      )
+    # 只跑本仓 PR；手动命令限定仓库所有者
+    if: "github.event.sender.type != 'Bot' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == github.repository_owner))"
     runs-on: ubuntu-latest
     permissions:
       contents: read
