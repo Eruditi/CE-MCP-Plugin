@@ -53,16 +53,17 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OPENAI__KEY: ${{ secrets.PR_AGENT_KEY }}
           OPENAI__API_BASE: "https://token.sensenova.cn/v1"
-          # 用轻量版：6.9-flash 是主公主力模型，不占它；6.8-flash-lite 长提示实测 3.8s
-          config.model: "openai/sensenova-6.8-flash-lite"
+          # 不用 6.9-flash（主力）。6.8-flash 对 reasoning 参数不敏感：带 none 9.5s、带 medium 15.1s 都通；
+          # 6.8-flash-lite 带任何 reasoning 参数都会挂满超时（实测 181s x2 失败）
+          config.model: "openai/sensenova-6.8-flash"
           # 该模型不在 PR-Agent/LiteLLM 的模型表里，必须显式给输入上限，
           # 否则报 "Unable to resolve a positive input-token limit"。
           # 262144 取自服务商 /v1/models 的 context_length。
           config.custom_model_max_tokens: "262144"
           # 默认 fallback 是 gpt-6-luna，在 SenseNova 上不存在，超时后必然再挂一次
           config.fallback_models: "[]"
-          # 不要设 reasoning_effort：6.8-flash-lite 带这个参数时长提示会挂满超时（实测 200s），
-          # 不传反而 3.8s 返回
+          # 显式关推理链（最快）；不设的话 PR-Agent 默认发 medium，6.8-flash 也能吃下（15.1s）
+          config.reasoning_effort: "none"
           # 提速：默认 num_retries=4 会让失败请求反复重试（实测单次运行挂到 8 分钟），
           # ai_timeout 从 300 收到 180，发现条目上限从 6 降到 4
           config.num_retries: "1"
