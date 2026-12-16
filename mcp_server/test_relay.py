@@ -83,3 +83,12 @@ def test_read_socket_exact_raises_when_frame_is_cut_short():
             ce_tcp_relay.read_socket_exact(reader, 4)
     finally:
         reader.close()
+
+
+def test_main_reports_unbindable_address(monkeypatch, capsys):
+    # A host the machine cannot bind used to escape main() as a traceback.
+    monkeypatch.setattr(
+        sys, "argv", ["ce_tcp_relay.py", "--host", "203.0.113.1", "--port", "65500"]
+    )
+    assert ce_tcp_relay.main() == 2
+    assert "Cannot listen" in capsys.readouterr().err

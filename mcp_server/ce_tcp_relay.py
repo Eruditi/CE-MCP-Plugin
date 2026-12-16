@@ -176,7 +176,14 @@ def main() -> int:
             flush=True,
         )
 
-    with RelayServer((args.host, args.port), RelayHandler) as server:
+    try:
+        server = RelayServer((args.host, args.port), RelayHandler)
+    except OSError as exc:
+        # Bad host, address already in use, or a port the OS refuses to bind.
+        print(f"[relay] Cannot listen on {args.host}:{args.port}: {exc}", file=sys.stderr, flush=True)
+        return 2
+
+    with server:
         try:
             server.serve_forever()
         except KeyboardInterrupt:
