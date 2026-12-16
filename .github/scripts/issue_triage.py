@@ -22,7 +22,7 @@ PROMPT = """你在帮这个仓库的维护者处理一条新议题。
 
 def llm(title: str, body: str) -> dict:
     payload = {
-        "model": os.environ.get("MODEL", "agnes-3.0-flash"),
+        "model": os.environ["MODEL"],
         "messages": [
             {"role": "system", "content": PROMPT},
             {"role": "user", "content": f"标题：{title}\n\n正文：\n{body[:6000]}"},
