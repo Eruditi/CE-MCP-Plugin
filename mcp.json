@@ -9,7 +9,7 @@
     "protocol_version": "1.0",
     "server": {
       "host": "127.0.0.1",
-      "port": 8888,
+      "port": 9876,
       "connection_type": "tcp"
     },
     "capabilities": {
