@@ -1,0 +1,29 @@
+name: Issue Triage
+
+# 新议题自动分类 + 初步回复：走 OpenAI 兼容接口（SenseNova），
+# key 复用 secrets.PR_AGENT_KEY；没配 key 时跳过。
+
+on:
+  issues:
+    types: [opened]
+
+jobs:
+  triage:
+    if: github.event.issue.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      PR_AGENT_KEY: ${{ secrets.PR_AGENT_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Classify and reply
+        if: env.PR_AGENT_KEY != ''
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LLM_KEY: ${{ secrets.PR_AGENT_KEY }}
+          API_BASE: "https://token.sensenova.cn/v1"
+          MODEL: "sensenova-6.8-flash-lite"
+        run: python .github/scripts/issue_triage.py
