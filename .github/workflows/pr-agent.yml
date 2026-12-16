@@ -26,6 +26,15 @@ jobs:
     env:
       PR_AGENT_KEY: ${{ secrets.PR_AGENT_KEY }}
     steps:
+      - uses: actions/checkout@v4
+
+      # 先补元数据，再出评审：受理人 / 标签 / 审查者
+      - name: 补 PR 元数据
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python .github/scripts/pr_metadata.py
+
       - name: PR Agent
         # 没配 key 时安静跳过，不留红灯
         if: env.PR_AGENT_KEY != ''
