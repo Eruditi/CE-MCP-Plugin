@@ -1,6 +1,6 @@
 name: PR Agent
 
-# 自建评审：跑在本仓 Actions 里，模型走 OpenAI 兼容接口（默认 SenseNova 6.8 Flash Lite）。
+# 自建评审：跑在本仓 Actions 里，模型走 OpenAI 兼容接口，地址与模型名由 Secrets 提供。
 # key 只存在于仓库 Secrets（PR_AGENT_KEY），本文件里没有任何明文；没配 key 时直接跳过。
 #
 # 安全相关：
@@ -57,7 +57,7 @@ jobs:
           config.model: "openai/${{ secrets.LLM_MODEL }}"
           # 自建模型不在 PR-Agent 的模型表里，必须显式给输入上限
           config.custom_model_max_tokens: "128000"
-          # 默认 fallback 是 gpt-6-luna，在 SenseNova 上不存在，超时后必然再挂一次
+          # 清空默认 fallback，避免超时后再去请求一个不存在的模型
           config.fallback_models: "[]"
           # 显式关推理链（最快）；不设的话 PR-Agent 默认发 medium，6.8-flash 也能吃下（15.1s）
           config.reasoning_effort: "none"
