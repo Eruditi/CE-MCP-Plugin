@@ -1,6 +1,6 @@
 name: Issue Triage
 
-# 新议题自动分类 + 初步回复：走 OpenAI 兼容接口（SenseNova），
+# 新议题自动分类 + 初步回复：走 OpenAI 兼容接口，地址与模型名由 Secrets 提供，
 # key 复用 secrets.PR_AGENT_KEY；没配 key 时跳过。
 
 on:
