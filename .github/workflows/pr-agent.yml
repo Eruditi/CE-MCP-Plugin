@@ -32,6 +32,10 @@ jobs:
           OPENAI__KEY: ${{ secrets.PR_AGENT_KEY }}
           OPENAI__API_BASE: "https://token.sensenova.cn/v1"
           config.model: "openai/sensenova-6.8-flash-lite"
+          # 该模型不在 PR-Agent/LiteLLM 的模型表里，必须显式给输入上限，
+          # 否则报 "Unable to resolve a positive input-token limit"。
+          # 262144 取自服务商 /v1/models 的 context_length。
+          config.custom_model_max_tokens: "262144"
           github_action_config.auto_review: "true"
           github_action_config.auto_describe: "true"
           github_action_config.auto_improve: "false"
