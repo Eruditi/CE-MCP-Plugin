@@ -36,6 +36,8 @@ jobs:
           # 否则报 "Unable to resolve a positive input-token limit"。
           # 262144 取自服务商 /v1/models 的 context_length。
           config.custom_model_max_tokens: "262144"
+          # 评审输出用中文
+          config.response_language: "zh-CN"
           github_action_config.auto_review: "true"
           github_action_config.auto_describe: "true"
           github_action_config.auto_improve: "false"
