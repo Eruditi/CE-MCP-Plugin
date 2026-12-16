@@ -82,9 +82,12 @@ def main() -> int:
     if os.environ.get("DRY_RUN") == "1" or not comment:
         return 0
 
-    gh("POST", f"/repos/{repo}/issues/{number}/comments", {"body": comment})
+    # 先安排（受理人、标签），再回复
+    owner = event["repository"]["owner"]["login"]
+    gh("PATCH", f"/repos/{repo}/issues/{number}", {"assignees": [owner]})
     if labels:
         gh("POST", f"/repos/{repo}/issues/{number}/labels", {"labels": labels})
+    gh("POST", f"/repos/{repo}/issues/{number}/comments", {"body": comment})
     return 0
 
 
