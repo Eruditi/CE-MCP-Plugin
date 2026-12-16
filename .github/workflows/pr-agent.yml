@@ -52,14 +52,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OPENAI__KEY: ${{ secrets.PR_AGENT_KEY }}
-          OPENAI__API_BASE: "https://token.sensenova.cn/v1"
-          # 不用 6.9-flash（主力）。6.8-flash 对 reasoning 参数不敏感：带 none 9.5s、带 medium 15.1s 都通；
-          # 6.8-flash-lite 带任何 reasoning 参数都会挂满超时（实测 181s x2 失败）
-          config.model: "openai/sensenova-6.8-flash"
+          OPENAI__API_BASE: "https://apihub.agnes-ai.cn/v1"
+          # 换平台到 Agnes：agnes-3.0-flash 实测 4.7k tokens 提示，带 none 2.9s、不带参数 5.6s
+          config.model: "openai/agnes-3.0-flash"
           # 该模型不在 PR-Agent/LiteLLM 的模型表里，必须显式给输入上限，
           # 否则报 "Unable to resolve a positive input-token limit"。
           # 262144 取自服务商 /v1/models 的 context_length。
-          config.custom_model_max_tokens: "262144"
+          config.custom_model_max_tokens: "128000"
           # 默认 fallback 是 gpt-6-luna，在 SenseNova 上不存在，超时后必然再挂一次
           config.fallback_models: "[]"
           # 显式关推理链（最快）；不设的话 PR-Agent 默认发 medium，6.8-flash 也能吃下（15.1s）
