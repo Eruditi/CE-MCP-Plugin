@@ -86,7 +86,13 @@ def test_read_socket_exact_raises_when_frame_is_cut_short():
 
 
 def test_main_reports_unbindable_address(monkeypatch, capsys):
-    # A host the machine cannot bind used to escape main() as a traceback.
+    # Binding a non-local address is not guaranteed to fail: with
+    # net.ipv4.ip_nonlocal_bind=1 the bind succeeds and the test would hang in
+    # serve_forever(). Make the failure deterministic instead.
+    def _refuse(*args, **kwargs):
+        raise OSError("address not available")
+
+    monkeypatch.setattr(ce_tcp_relay, "RelayServer", _refuse)
     monkeypatch.setattr(
         sys, "argv", ["ce_tcp_relay.py", "--host", "203.0.113.1", "--port", "65500"]
     )
