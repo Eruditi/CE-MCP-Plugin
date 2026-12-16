@@ -19,6 +19,7 @@
 
 - PR 描述说清楚改了什么、为什么
 - 涉及用法的改动，README 同步更新
+- 改了 `mcp_server/` 的先本地跑一遍 `python -m pytest mcp_server/test_relay.py`
 - 中文或英文均可
 
 ## PR 上的自动评审

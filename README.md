@@ -314,6 +314,12 @@ void ExecuteAICommand(AICommand* cmd) {
 - 支持多种CE操作指令
 - 提供Lua API
 
+## 参与贡献
+
+- 提 PR 前先看 [CONTRIBUTING.md](CONTRIBUTING.md)：两种实现各自的开发环境、提交前自检清单
+- PR 会自动跑一次评审（本仓 Actions 里的 PR-Agent），意见只作参考，不阻塞合并
+- 报 bug 请开 Issue，附上 CE 版本、操作系统、用的哪种实现、复现步骤和报错原文
+
 ## 联系方式
 
 如有问题或建议，请通过以下方式联系：
