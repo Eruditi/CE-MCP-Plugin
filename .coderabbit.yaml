@@ -1,0 +1,41 @@
+# CodeRabbit 评审配置（V2）
+# 文档：https://docs.coderabbit.ai/reference/configuration
+version: 2
+
+language: "zh-CN"
+tone_instructions: "直说问题和改法，不写客套话；不确定的地方标明「需人工确认」。"
+
+reviews:
+  # chill：只在真有问题时留言，不逐行点评风格
+  profile: "chill"
+  high_level_summary: true
+  poem: false
+  review_status: true
+  auto_review:
+    enabled: true
+    drafts: false
+    auto_incremental_review: true
+  path_filters:
+    # 第三方 SDK 头文件与构建产物不参与评审
+    - "!lauxlib.h"
+    - "!lua.h"
+    - "!luaconf.h"
+    - "!lualib.h"
+    - "!cepluginsdk.h"
+    - "!*.sln"
+    - "!*.vcxproj"
+    - "!*.vcproj"
+    - "!*.filters"
+    - "!*.def"
+  path_instructions:
+    - path: "mcp_server/**"
+      instructions: |
+        - Python 侧重点：命名管道/TCP relay 的超时、重连与资源释放（句柄、socket、子进程）；异常不要被静默吞掉。
+        - Windows 相关：路径分隔符、编码（UTF-8）、管道名前缀的兼容性。
+        - ce_mcp_bridge.lua 只按 Cheat Engine SDK 现有 API 契约评审，不要求改动 CE 侧行为。
+    - path: "*.c"
+      instructions: |
+        - C 插件侧重点：内存安全（越界、释放后使用）、Lua 栈平衡、SDK ABI 兼容性、导出函数入参边界检查。
+    - path: ".github/workflows/**"
+      instructions: |
+        - 关注触发条件是否覆盖真实改动路径、权限是否最小化（permissions）、是否依赖非官方 action 的浮动 tag。
