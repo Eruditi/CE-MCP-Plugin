@@ -52,12 +52,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OPENAI__KEY: ${{ secrets.PR_AGENT_KEY }}
-          OPENAI__API_BASE: "https://apihub.agnes-ai.cn/v1"
-          # 换平台到 Agnes：agnes-3.0-flash 实测 4.7k tokens 提示，带 none 2.9s、不带参数 5.6s
-          config.model: "openai/agnes-3.0-flash"
-          # 该模型不在 PR-Agent/LiteLLM 的模型表里，必须显式给输入上限，
-          # 否则报 "Unable to resolve a positive input-token limit"。
-          # 262144 取自服务商 /v1/models 的 context_length。
+          OPENAI__API_BASE: ${{ secrets.LLM_API_BASE }}
+          # 模型与接口地址放在仓库 Secrets 里（LLM_MODEL / LLM_API_BASE），文件里不写死
+          config.model: "openai/${{ secrets.LLM_MODEL }}"
+          # 自建模型不在 PR-Agent 的模型表里，必须显式给输入上限
           config.custom_model_max_tokens: "128000"
           # 默认 fallback 是 gpt-6-luna，在 SenseNova 上不存在，超时后必然再挂一次
           config.fallback_models: "[]"

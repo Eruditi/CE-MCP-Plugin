@@ -34,6 +34,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LLM_KEY: ${{ secrets.PR_AGENT_KEY }}
-          API_BASE: "https://apihub.agnes-ai.cn/v1"
-          MODEL: "agnes-3.0-flash"
+          API_BASE: ${{ secrets.LLM_API_BASE }}
+          MODEL: ${{ secrets.LLM_MODEL }}
         run: python .github/scripts/issue_triage.py
