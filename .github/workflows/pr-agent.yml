@@ -1,20 +1,23 @@
 name: PR Agent
 
-# 自建评审：跑在本仓 Actions 里，模型走 OpenAI 兼容接口（默认 SenseNova 6.8 Flash Lite），
-# 额度只受自己的 API 账单限制，没有第三方订阅。
-# 需要在仓库 Secrets 里配置 PR_AGENT_KEY（SenseNova API key，sk- 开头）；没配时本 workflow 直接跳过。
-# 换服务商只改 OPENAI__API_BASE 与 config.model 两行即可。
+# 自建评审：跑在本仓 Actions 里，模型走 OpenAI 兼容接口（默认 SenseNova 6.8 Flash Lite）。
+# key 只存在于仓库 Secrets（PR_AGENT_KEY），本文件里没有任何明文；没配 key 时直接跳过。
+#
+# 安全相关：
+# - action 钉死在 v0.51.0 的提交 SHA，不用 @main，避免上游被改后连带我们的 secret 一起跑
+# - 只跑本仓 PR：fork PR 的 workflow 拿不到 secrets（GitHub 机制），这里再加一层守卫省掉无效运行
+# - /review 等手动命令限定仓库所有者，避免路人评论消耗额度
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review]
   issue_comment:
     types: [created]
 
 jobs:
   pr_agent:
-    # 跳过机器人自己的评论事件，避免自触发
-    if: github.event.sender.type != 'Bot'
+    # 只跑本仓 PR；手动命令限定仓库所有者
+    if: "github.event.sender.type != 'Bot' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == github.repository_owner))"
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -26,7 +29,7 @@ jobs:
       - name: PR Agent
         # 没配 key 时安静跳过，不留红灯
         if: env.PR_AGENT_KEY != ''
-        uses: the-pr-agent/pr-agent@main
+        uses: the-pr-agent/pr-agent@e34269a5faca6de7c5ef29b0a8eee417ee3019d0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OPENAI__KEY: ${{ secrets.PR_AGENT_KEY }}
@@ -36,8 +39,16 @@ jobs:
           # 否则报 "Unable to resolve a positive input-token limit"。
           # 262144 取自服务商 /v1/models 的 context_length。
           config.custom_model_max_tokens: "262144"
+          # 默认 fallback 是 gpt-6-luna，在 SenseNova 上不存在，超时后必然再挂一次
+          config.fallback_models: "[]"
+          # 默认 120s 对推理模型偏短，实测会 Timeout
+          config.ai_timeout: "300"
+          # 关掉推理链，否则单次调用要等 2 分钟以上
+          config.reasoning_effort: "none"
           # 评审输出用中文
           config.response_language: "zh-CN"
           github_action_config.auto_review: "true"
           github_action_config.auto_describe: "true"
           github_action_config.auto_improve: "false"
+          # PR-Agent 默认跳过 synchronize，这里显式加上，PR 更新后才会重评
+          github_action_config.pr_actions: '["opened", "reopened", "synchronize", "ready_for_review"]'
