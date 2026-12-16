@@ -1,0 +1,38 @@
+name: PR Agent
+
+# 自建评审：跑在本仓 Actions 里，模型走 OpenAI 兼容接口（默认 DeepSeek），
+# 额度只受自己的 API 账单限制，没有第三方订阅。
+# 需要在仓库 Secrets 里配置 PR_AGENT_KEY（模型 API key）；没配时本 workflow 直接跳过。
+# 换服务商只改 OPENAI__API_BASE 与 config.model 两行即可。
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  issue_comment:
+    types: [created]
+
+jobs:
+  pr_agent:
+    # 跳过机器人自己的评论事件，避免自触发
+    if: github.event.sender.type != 'Bot'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    env:
+      PR_AGENT_KEY: ${{ secrets.PR_AGENT_KEY }}
+    steps:
+      - name: PR Agent
+        # 没配 key 时安静跳过，不留红灯
+        if: env.PR_AGENT_KEY != ''
+        uses: the-pr-agent/pr-agent@main
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENAI__KEY: ${{ secrets.PR_AGENT_KEY }}
+          OPENAI__API_BASE: "https://api.deepseek.com/v1"
+          config.model: "openai/deepseek-chat"
+          config.custom_model_max_tokens: "64000"
+          github_action_config.auto_review: "true"
+          github_action_config.auto_describe: "true"
+          github_action_config.auto_improve: "false"
