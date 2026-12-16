@@ -39,6 +39,12 @@ jobs:
           # 否则报 "Unable to resolve a positive input-token limit"。
           # 262144 取自服务商 /v1/models 的 context_length。
           config.custom_model_max_tokens: "262144"
+          # 默认 fallback 是 gpt-6-luna，在 SenseNova 上不存在，超时后必然再挂一次
+          config.fallback_models: "[]"
+          # 默认 120s 对推理模型偏短，实测会 Timeout
+          config.ai_timeout: "300"
+          # 关掉推理链，否则单次调用要等 2 分钟以上
+          config.reasoning_effort: "none"
           # 评审输出用中文
           config.response_language: "zh-CN"
           github_action_config.auto_review: "true"
