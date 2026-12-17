@@ -1,0 +1,136 @@
+"""`.github/scripts/issue_triage.py` 在模型没给回复正文时的行为。
+
+脚本直接跑在 issue-triage 工作流里，退出码 0 就是绿色通过。回复正文为空时一条
+评论都发不出去，这时还返回 0 会让这一步看起来跑过了，所以这里锁死它必须失败。
+"""
+
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parent.parent / ".github" / "scripts" / "issue_triage.py"
+
+
+def _load():
+    spec = importlib.util.spec_from_file_location("issue_triage", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+issue_triage = _load()
+
+
+@pytest.fixture
+def event(tmp_path, monkeypatch):
+    """一条正文为空的真人议题：最容易让模型吐不出回复正文的输入。"""
+    path = tmp_path / "event.json"
+    path.write_text(
+        json.dumps(
+            {
+                "issue": {"number": 7, "title": "启动就崩", "body": "", "user": {"type": "User"}},
+                "repository": {"full_name": "owner/repo", "owner": {"login": "owner"}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(path))
+    monkeypatch.delenv("DRY_RUN", raising=False)
+    return path
+
+
+def test_empty_comment_gets_the_fallback_reply(event, monkeypatch):
+    """模型没吐正文时，议题也要收到一条回复，不能一条都没有。"""
+    calls = []
+    monkeypatch.setattr(issue_triage, "llm", lambda title, body: {"labels": ["bug"], "comment": ""})
+    monkeypatch.setattr(issue_triage, "gh", lambda *args, **kwargs: calls.append(args))
+
+    assert issue_triage.main() == 0
+    assert calls[-1] == (
+        "POST",
+        "/repos/owner/repo/issues/7/comments",
+        {"body": issue_triage.FALLBACK_REPLY},
+    )
+
+
+def test_comment_is_posted_with_the_labels(event, monkeypatch):
+    calls = []
+    monkeypatch.setattr(issue_triage, "llm", lambda title, body: {"labels": ["bug"], "comment": "补一下版本号"})
+    monkeypatch.setattr(issue_triage, "gh", lambda *args, **kwargs: calls.append(args))
+
+    assert issue_triage.main() == 0
+    assert calls == [
+        ("PATCH", "/repos/owner/repo/issues/7", {"assignees": ["owner"]}),
+        ("POST", "/repos/owner/repo/issues/7/labels", {"labels": ["bug"]}),
+        ("POST", "/repos/owner/repo/issues/7/comments", {"body": "补一下版本号"}),
+    ]
+
+
+def test_dry_run_stays_quiet_when_there_is_no_comment(event, monkeypatch):
+    monkeypatch.setenv("DRY_RUN", "1")
+    monkeypatch.setattr(issue_triage, "llm", lambda title, body: {"labels": ["bug"], "comment": ""})
+    monkeypatch.setattr(issue_triage, "gh", lambda *args, **kwargs: pytest.fail("dry run 不该发请求"))
+
+    assert issue_triage.main() == 0
+
+
+def test_pick_labels_takes_a_string_and_ignores_case():
+    assert issue_triage.pick_labels("bug") == ["bug"]
+    assert issue_triage.pick_labels("Bug") == ["bug"]
+    assert issue_triage.pick_labels(["Question", "bug", "not-a-label"]) == ["question", "bug"]
+    assert issue_triage.pick_labels(["bug", "Bug"]) == ["bug"]
+    assert issue_triage.pick_labels(None) == []
+    assert issue_triage.pick_labels("nope") == []
+
+
+def test_labels_survive_a_string_answer(event, monkeypatch):
+    """模型把 labels 写成字符串时，标签也要真的落到议题上。"""
+    calls = []
+    monkeypatch.setattr(issue_triage, "llm", lambda title, body: {"labels": "Bug", "comment": "补一下版本号"})
+    monkeypatch.setattr(issue_triage, "gh", lambda *args, **kwargs: calls.append(args))
+
+    assert issue_triage.main() == 0
+    assert calls[1] == ("POST", "/repos/owner/repo/issues/7/labels", {"labels": ["bug"]})
+
+
+def test_unknown_labels_are_reported_instead_of_vanishing(event, monkeypatch, capsys):
+    monkeypatch.setattr(issue_triage, "llm", lambda title, body: {"labels": ["chore"], "comment": "补一下版本号"})
+    monkeypatch.setattr(issue_triage, "gh", lambda *args, **kwargs: None)
+
+    assert issue_triage.main() == 0
+    assert "标签未识别" in capsys.readouterr().out
+
+def test_model_failure_gets_the_fallback_reply(event, monkeypatch, capsys):
+    """整条模型调用失败时，也不能留个红叉、零回复。"""
+
+    def boom(title, body):
+        raise OSError("接口挂了")
+
+    calls = []
+    monkeypatch.setattr(issue_triage, "llm", boom)
+    monkeypatch.setattr(issue_triage, "gh", lambda *args, **kwargs: calls.append(args))
+
+    assert issue_triage.main() == 0
+    assert calls[-1][2]["body"] == issue_triage.FALLBACK_REPLY
+    assert "议题自动分类未完成" in capsys.readouterr().out
+
+
+def test_llm_retries_once_before_giving_up(monkeypatch):
+    """接口抖一下就重试，两次都失败才抛。"""
+    answers = [OSError("超时"), {"labels": ["bug"], "comment": "好"}]
+    attempts = []
+
+    def fake_ask(payload):
+        attempts.append(1)
+        value = answers[len(attempts) - 1]
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+    monkeypatch.setenv("MODEL", "m")
+    monkeypatch.setattr(issue_triage, "_ask", fake_ask)
+
+    assert issue_triage.llm("标题", "正文") == {"labels": ["bug"], "comment": "好"}
+    assert len(attempts) == 2
