@@ -61,12 +61,15 @@ def llm(title: str, body: str) -> dict:
         except (OSError, ValueError, KeyError):
             if attempt == 2:
                 raise
+
+
 def pick_labels(raw) -> list[str]:
     """把模型给的标签收敛成能直接用的标签名。
 
     模型偶尔把 labels 写成字符串（"bug"）或大小写不统一（"Bug"）：前者按字符
     遍历会被拆成 'b'、'u'、'g'，一个都匹配不上，标签全丢；后者精确比对同样匹配
-    不上。这里统一按小写比对，丢掉不认识的标签，最多留两个。
+    不上。两种情况都不报错，议题只剩一条评论、没有分类，日志里也看不出问题。
+    这里统一按小写比对，丢掉不认识的标签，最多留两个。
     """
     if isinstance(raw, str):
         candidates = [raw]
@@ -81,8 +84,6 @@ def pick_labels(raw) -> list[str]:
         if name in ALLOWED and name not in picked:
             picked.append(name)
     return picked[:2]
-
-
 
 
 def gh(method: str, path: str, payload: dict | None = None) -> None:

@@ -6,11 +6,15 @@ on:
       - "mcp_server/**"
       - "mcp.json"
       - ".github/workflows/python-check.yml"
+      - ".github/scripts/**"
+      - "tests/**"
   pull_request:
     paths:
       - "mcp_server/**"
       - "mcp.json"
       - ".github/workflows/python-check.yml"
+      - ".github/scripts/**"
+      - "tests/**"
 
 jobs:
   check:
@@ -43,3 +47,6 @@ jobs:
 
       - name: Relay unit tests
         run: python -m pytest mcp_server/test_relay.py mcp_server/test_manifest.py -q
+
+      - name: 议题自动回复测试
+        run: python -m pytest tests/test_issue_triage.py -q
