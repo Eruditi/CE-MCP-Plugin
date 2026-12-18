@@ -134,8 +134,12 @@ class RelayHandler(socketserver.BaseRequestHandler):
             self.pipe_handle = None
 
 
-class RelayServer(socketserver.TCPServer):
+class RelayServer(socketserver.ThreadingTCPServer):
+    # A serial TCPServer parks the whole accept loop inside the current
+    # handler, so one client that connects and then goes quiet stops every
+    # other client from being served. Each connection needs its own thread.
     allow_reuse_address = True
+    daemon_threads = True
 
     def __init__(self, server_address, RequestHandlerClass, bind_and_activate=True):
         # TCPServer is AF_INET by default, so an IPv6 loopback like ::1

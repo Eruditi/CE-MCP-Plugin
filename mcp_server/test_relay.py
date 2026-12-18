@@ -7,9 +7,11 @@ runs anywhere.
 
 from __future__ import annotations
 
+import queue
 import socket
 import socketserver
 import sys
+import threading
 import types
 from pathlib import Path
 
@@ -98,3 +100,31 @@ def test_main_reports_unbindable_address(monkeypatch, capsys):
     )
     assert ce_tcp_relay.main() == 2
     assert "Cannot listen" in capsys.readouterr().err
+
+
+def test_second_client_is_served_while_the_first_is_connected():
+    # A serial TCPServer sits inside the first handler until that client
+    # goes away, so an idle client used to block every later connection.
+    arrivals = queue.Queue()
+    release = threading.Event()
+
+    class _BlockingHandler(socketserver.BaseRequestHandler):
+        def handle(self) -> None:
+            arrivals.put(self.client_address[1])
+            release.wait(5)
+
+    server = ce_tcp_relay.RelayServer(("127.0.0.1", 0), _BlockingHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    first = socket.create_connection(server.server_address)
+    second = None
+    try:
+        arrivals.get(timeout=2)
+        second = socket.create_connection(server.server_address)
+        assert arrivals.get(timeout=2) is not None
+    finally:
+        release.set()
+        first.close()
+        if second is not None:
+            second.close()
+        server.shutdown()
+        server.server_close()
