@@ -19,6 +19,7 @@ CE-MCP-Plugin是一个为Cheat Engine开发的AI集成插件，允许Cheat Engin
 | --- | --- | --- |
 | 形态 | CE 原生 C 插件，进程内运行 | FastMCP server + CE 内 Lua bridge |
 | 通信 | 自定义 TCP / 文本协议 | MCP stdio ↔ 命名管道（或 TCP relay）↔ Lua |
+| 默认端口 | `8888`（连 AI 服务器，`aiServerPort`） | `9876`（`ce_tcp_relay.py` 的 `DEFAULT_PORT`） |
 | 指令/工具数 | 77 命令 | **175 tools** |
 | 内存扫描（scan） | ❌ 无 | ✅ `scan_all` / `next_scan` / `get_scan_results` |
 | AOB / 特征码扫描 | ❌ 无 | ✅ `aob_scan` / `aob_scan_unique` / `aob_scan_module` |
@@ -243,6 +244,7 @@ CE-MCP-Plugin/
 ├── .github/
 │   └── workflows/
 │       └── msbuild.yml      # GitHub Actions CI/CD工作流
+├── .coderabbit.yaml         # CodeRabbit 自动评审配置
 ├── bla.cpp                  # 示例辅助文件
 ├── bla.h                    # 示例头文件
 ├── cepluginsdk.h            # Cheat Engine SDK头文件
@@ -259,7 +261,15 @@ CE-MCP-Plugin/
 │   ├── requirements.txt     # Python 依赖（mcp + pywin32）
 │   ├── requirements-tcp.txt # TCP relay 依赖
 │   ├── test_mcp.py          # MCP server 测试
+│   ├── test_manifest.py     # 工具清单测试
+│   ├── test_relay.py        # TCP relay 测试
 │   └── test_pointer_parse.lua # 指针解析测试
+├── docs/
+│   └── mcp-clients.md       # MCP 客户端接入配置（Claude Desktop / Cursor / Cline）
+├── tests/
+│   └── test_issue_triage.py # Issue 自动分类测试
+├── CONTRIBUTING.md          # 贡献指南
+├── README_EN.md             # 英文文档
 └── README.md                # 项目文档
 ```
 
@@ -292,7 +302,12 @@ void ExecuteAICommand(AICommand* cmd) {
 
 ## 参与贡献
 
-欢迎 PR！从翻译文档、补客户端接入示例，到修 bug、加功能都可以。怎么上手见 [CONTRIBUTING.md](CONTRIBUTING.md)，适合上手的任务在 [good first issue](https://github.com/Eruditi/CE-MCP-Plugin/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) 清单里。
+欢迎 PR！从翻译文档、补客户端接入示例，到修 bug、加功能都可以。
+
+- 提 PR 前先看 [CONTRIBUTING.md](CONTRIBUTING.md)：两种实现各自的开发环境、提交前自检清单
+- 适合上手的任务在 [good first issue](https://github.com/Eruditi/CE-MCP-Plugin/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) 清单里
+- PR 会自动跑一次评审（本仓 Actions 里的 PR-Agent），意见只作参考，不阻塞合并
+- 报 bug 请开 Issue，附上 CE 版本、操作系统、用的哪种实现、复现步骤和报错原文
 
 ## 许可证
 
@@ -313,12 +328,6 @@ void ExecuteAICommand(AICommand* cmd) {
 - 实现AI连接功能
 - 支持多种CE操作指令
 - 提供Lua API
-
-## 参与贡献
-
-- 提 PR 前先看 [CONTRIBUTING.md](CONTRIBUTING.md)：两种实现各自的开发环境、提交前自检清单
-- PR 会自动跑一次评审（本仓 Actions 里的 PR-Agent），意见只作参考，不阻塞合并
-- 报 bug 请开 Issue，附上 CE 版本、操作系统、用的哪种实现、复现步骤和报错原文
 
 ## 联系方式
 
