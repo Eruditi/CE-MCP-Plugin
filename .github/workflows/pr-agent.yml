@@ -62,9 +62,9 @@ jobs:
           # 显式关推理链（最快）；不设的话 PR-Agent 默认发 medium，6.8-flash 也能吃下（15.1s）
           config.reasoning_effort: "none"
           # 提速：默认 num_retries=4 会让失败请求反复重试（实测单次运行挂到 8 分钟），
-          # ai_timeout 从 300 收到 180，发现条目上限从 6 降到 4
+          # ai_timeout 300→240（review 与 improve 各占一次调用，180 贴边），发现条目上限 6→4
           config.num_retries: "1"
-          config.ai_timeout: "180"
+          config.ai_timeout: "240"
           config.num_max_findings: "4"
           # 评审输出用中文
           config.response_language: "zh-CN"
