@@ -69,8 +69,8 @@ jobs:
           # 评审输出用中文
           config.response_language: "zh-CN"
           github_action_config.auto_review: "true"
-          # 关掉自动描述：每次 PR 事件只留一次 review 调用，实测能省掉一半等待
+          # describe 关掉（与 review 内容重复，每次多花一次调用）；improve 开着，出可直接提交的改进建议
           github_action_config.auto_describe: "false"
-          github_action_config.auto_improve: "false"
+          github_action_config.auto_improve: "true"
           # PR-Agent 默认跳过 synchronize，这里显式加上，PR 更新后才会重评
           github_action_config.pr_actions: '["opened", "reopened", "synchronize", "ready_for_review"]'
