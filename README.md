@@ -243,7 +243,10 @@ CE-MCP-Plugin/
 ├── CE-MCP-Plugin.vcxproj    # Visual Studio项目文件
 ├── .github/
 │   └── workflows/
-│       └── msbuild.yml      # GitHub Actions CI/CD工作流
+│       ├── issue-triage.yml  # Issue 自动分类与回复
+│       ├── msbuild.yml       # C 插件编译与产物上传
+│       ├── pr-agent.yml      # PR 自动评审
+│       └── python-check.yml  # Python 语法与 lint
 ├── .coderabbit.yaml         # CodeRabbit 自动评审配置
 ├── bla.cpp                  # 示例辅助文件
 ├── bla.h                    # 示例头文件
