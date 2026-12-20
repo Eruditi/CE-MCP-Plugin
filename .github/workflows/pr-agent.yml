@@ -69,7 +69,7 @@ jobs:
           # 评审输出用中文
           config.response_language: "zh-CN"
           github_action_config.auto_review: "true"
-          # describe 关掉（与 review 内容重复，每次多花一次调用）；improve 开着，出可直接提交的改进建议
+          # improve 开着：review 之外再出可直接提交的改进建议；describe 保持关闭
           github_action_config.auto_describe: "false"
           github_action_config.auto_improve: "true"
           # PR-Agent 默认跳过 synchronize，这里显式加上，PR 更新后才会重评
