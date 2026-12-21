@@ -251,7 +251,7 @@ BOOL WriteMemory(UINT_PTR address, const char* valueStr, const char* type) {
         float value = strtof(valueStr, NULL);
         result = writeMem(*Exported.OpenedProcessHandle, (LPVOID)address, &value, 4, &bytesWritten);
     } else if (strcmp(type, "double") == 0 || strcmp(type, "DOUBLE") == 0) {
-        double value = atof(valueStr);
+        double value = strtod(valueStr, NULL);
         result = writeMem(*Exported.OpenedProcessHandle, (LPVOID)address, &value, 8, &bytesWritten);
     } else if (strcmp(type, "int64") == 0 || strcmp(type, "INT64") == 0) {
         INT64 value = _strtoi64(valueStr, NULL, 0);
