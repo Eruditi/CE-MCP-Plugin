@@ -24,6 +24,9 @@ on:
         - Win32
         - x64
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
