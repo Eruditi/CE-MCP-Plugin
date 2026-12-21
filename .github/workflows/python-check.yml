@@ -16,6 +16,9 @@ on:
       - ".github/scripts/**"
       - "tests/**"
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: windows-latest
