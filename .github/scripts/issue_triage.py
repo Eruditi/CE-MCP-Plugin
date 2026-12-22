@@ -340,13 +340,17 @@ def main() -> int:
 
     repo = event["repository"]["full_name"]
     number = issue["number"]
-    allowed = repo_labels(repo) or {name: name for name in BASE_LABELS}
-    types = repo_issue_types(repo)
-    fields = repo_issue_fields(repo)
-    # DRY_RUN 的承诺是"一个请求都不发"，所以容器查询也一起跳过
+    # DRY_RUN 的承诺是"不发任何 GitHub 请求"：清单和容器查询也一起跳过
     dry = os.environ.get("DRY_RUN") == "1"
-    milestone = 0 if dry else first_open_milestone(repo)
-    project = "" if dry else repo_project_id(repo)
+    if dry:
+        allowed = {name: name for name in BASE_LABELS}
+        types, fields, milestone, project = {}, {}, 0, ""
+    else:
+        allowed = repo_labels(repo) or {name: name for name in BASE_LABELS}
+        types = repo_issue_types(repo)
+        fields = repo_issue_fields(repo)
+        milestone = first_open_milestone(repo)
+        project = repo_project_id(repo)
     severity_field = fields.get(SEVERITY_FIELD) or {}
     try:
         result = llm(
