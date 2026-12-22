@@ -264,6 +264,71 @@ def set_issue_field(issue_id: str, field_id: str, option_id: str) -> None:
     )
 
 
+def first_open_milestone(repo: str) -> int:
+    """仓库里第一个未关闭里程碑的编号；一个都没有就返回 0。
+
+    里程碑和项目原先被当成"填不存在的值"整块跳过，结果议题右侧永远空着。
+    现在容器已经建好（每仓一个"持续维护"），有就填，没有就不填。
+    """
+    try:
+        items = gh("GET", f"/repos/{repo}/milestones?state=open&per_page=1")
+    except Exception as exc:
+        print(f"::warning title=里程碑清单取不到::{type(exc).__name__}")
+        return 0
+    for item in items or []:
+        if item.get("number"):
+            return int(item["number"])
+    return 0
+
+
+def repo_project_id(repo: str) -> str:
+    """仓库关联的第一个 Projects v2 的 id；没有就返回空串。"""
+    owner, _, name = repo.partition("/")
+    try:
+        data = graphql(
+            "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){"
+            "projectsV2(first:1){nodes{id}}}}",
+            {"owner": owner, "name": name},
+        )
+    except Exception as exc:
+        print(f"::warning title=项目清单取不到::{type(exc).__name__}")
+        return ""
+    repository = (data.get("data") or {}).get("repository") or {}
+    nodes = (repository.get("projectsV2") or {}).get("nodes") or []
+    return str(nodes[0]["id"]) if nodes and nodes[0].get("id") else ""
+
+
+def add_to_project(project_id: str, content_id: str) -> None:
+    graphql(
+        "mutation($project:ID!,$content:ID!){addProjectV2ItemById("
+        "input:{projectId:$project,contentId:$content}){item{id}}}",
+        {"project": project_id, "content": content_id},
+    )
+
+
+BLOCKED_BY = re.compile(r"blocked by\s*#(\d+)|被\s*#(\d+)\s*阻塞", re.I)
+
+
+def blocked_by_number(body: str) -> int:
+    """正文里自己写明「blocked by #12」或「被 #12 阻塞」才认。
+
+    关系栏是人工规划的地方，机器人乱连父子或阻塞关系等于伪造计划，
+    所以这里只接受作者写死的依赖，其余一律不猜。
+    """
+    match = BLOCKED_BY.search(body or "")
+    if not match:
+        return 0
+    return int(match.group(1) or match.group(2) or 0)
+
+
+def set_blocked_by(issue_id: str, blocking_issue_id: str) -> None:
+    graphql(
+        "mutation($issue:ID!,$blocker:ID!){addBlockedBy("
+        "input:{issueId:$issue,blockingIssueId:$blocker}){clientMutationId}}",
+        {"issue": issue_id, "blocker": blocking_issue_id},
+    )
+
+
 def main() -> int:
     with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as fh:
         event = json.load(fh)
@@ -278,6 +343,10 @@ def main() -> int:
     allowed = repo_labels(repo) or {name: name for name in BASE_LABELS}
     types = repo_issue_types(repo)
     fields = repo_issue_fields(repo)
+    # DRY_RUN 的承诺是"一个请求都不发"，所以容器查询也一起跳过
+    dry = os.environ.get("DRY_RUN") == "1"
+    milestone = 0 if dry else first_open_milestone(repo)
+    project = "" if dry else repo_project_id(repo)
     severity_field = fields.get(SEVERITY_FIELD) or {}
     try:
         result = llm(
@@ -304,13 +373,17 @@ def main() -> int:
         comment = FALLBACK_REPLY
 
     print(json.dumps({"repo": repo, "issue": number, "labels": labels, "type": issue_type,
-                      "severity": severity, "comment": comment}, ensure_ascii=False, indent=2))
-    if os.environ.get("DRY_RUN") == "1":
+                      "severity": severity, "milestone": milestone, "project": bool(project),
+                      "comment": comment}, ensure_ascii=False, indent=2))
+    if dry:
         return 0
 
-    # 先安排（受理人、标签、类型、字段），再回复
+    # 先安排（受理人、标签、类型、字段、里程碑、项目），再回复
     owner = event["repository"]["owner"]["login"]
-    gh("PATCH", f"/repos/{repo}/issues/{number}", {"assignees": [owner]})
+    patch = {"assignees": [owner]}
+    if milestone:
+        patch["milestone"] = milestone
+    gh("PATCH", f"/repos/{repo}/issues/{number}", patch)
     if labels:
         gh("POST", f"/repos/{repo}/issues/{number}/labels", {"labels": labels})
     if issue_type and issue.get("node_id"):
@@ -324,6 +397,20 @@ def main() -> int:
             set_issue_field(issue["node_id"], field_id, option_id)
         except Exception as exc:
             print(f"::warning title=议题严重度未设置::{type(exc).__name__}: {exc}")
+    if project and issue.get("node_id"):
+        try:
+            add_to_project(project, issue["node_id"])
+        except Exception as exc:
+            print(f"::warning title=议题未加入项目::{type(exc).__name__}: {exc}")
+    blocker_number = blocked_by_number(issue.get("body") or "")
+    if blocker_number and issue.get("node_id"):
+        try:
+            blocker = gh("GET", f"/repos/{repo}/issues/{blocker_number}")
+            blocker_id = (blocker or {}).get("node_id")
+            if blocker_id:
+                set_blocked_by(issue["node_id"], blocker_id)
+        except Exception as exc:
+            print(f"::warning title=阻塞关系未设置::{type(exc).__name__}: {exc}")
     gh("POST", f"/repos/{repo}/issues/{number}/comments", {"body": comment})
     return 0
 

@@ -67,7 +67,9 @@ def test_comment_is_posted_with_the_labels(event, monkeypatch):
     monkeypatch.setattr(issue_triage, "gh", lambda *args, **kwargs: calls.append(args))
 
     assert issue_triage.main() == 0
-    assert calls == [
+    # 只核对 REST 写操作：取里程碑/项目清单的 GET 和 GraphQL 查询都不算
+    writes = [call for call in calls if call[0] in ("PATCH", "POST") and call[1] != "/graphql"]
+    assert writes == [
         ("PATCH", "/repos/owner/repo/issues/7", {"assignees": ["owner"]}),
         ("POST", "/repos/owner/repo/issues/7/labels", {"labels": ["bug"]}),
         ("POST", "/repos/owner/repo/issues/7/comments", {"body": "补一下版本号"}),
@@ -98,7 +100,7 @@ def test_labels_survive_a_string_answer(event, monkeypatch):
     monkeypatch.setattr(issue_triage, "gh", lambda *args, **kwargs: calls.append(args))
 
     assert issue_triage.main() == 0
-    assert calls[1] == ("POST", "/repos/owner/repo/issues/7/labels", {"labels": ["bug"]})
+    assert ("POST", "/repos/owner/repo/issues/7/labels", {"labels": ["bug"]}) in calls
 
 
 def test_unknown_labels_are_reported_instead_of_vanishing(event, monkeypatch, capsys):
@@ -365,3 +367,82 @@ def test_unknown_severity_is_skipped(event, monkeypatch):
 
 def test_repo_without_severity_field_stays_quiet():
     assert issue_triage.pick_severity("低", {}) == ("", "")
+
+
+def test_issue_gets_milestone_and_project(event, monkeypatch):
+    """容器存在时：里程碑挂到议题上，议题同时加入项目看板。"""
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    calls = []
+
+    def fake_gh(method, path, payload=None):
+        calls.append((method, path, payload))
+        if path.startswith("/repos/owner/repo/labels"):
+            return [{"name": "bug"}]
+        if path.startswith("/repos/owner/repo/milestones"):
+            return [{"number": 3, "title": "持续维护"}]
+        if path == "/graphql":
+            query = payload["query"]
+            if "projectsV2" in query:
+                return {"data": {"repository": {"projectsV2": {"nodes": [{"id": "PVT_x"}]}}}}
+            if "addProjectV2ItemById" in query:
+                return {"data": {"addProjectV2ItemById": {"item": {"id": "PVTI_x"}}}}
+            return {"data": {"repository": {"issueTypes": {"nodes": []}, "issueFields": {"nodes": []}}}}
+        return None
+
+    monkeypatch.setattr(issue_triage, "gh", fake_gh)
+    monkeypatch.setattr(
+        issue_triage,
+        "llm",
+        lambda title, body, *a, **k: {"labels": ["bug"], "comment": "补版本号"},
+    )
+
+    assert issue_triage.main() == 0
+    patch = [c for c in calls if c[0] == "PATCH"][0]
+    assert patch[2] == {"assignees": ["owner"], "milestone": 3}
+    adds = [c for c in calls if c[1] == "/graphql" and "addProjectV2ItemById" in c[2]["query"]]
+    assert len(adds) == 1
+    assert adds[0][2]["variables"] == {"project": "PVT_x", "content": "I_kwTEST"}
+
+
+def test_issue_without_containers_is_left_clean(event, monkeypatch):
+    """仓库没里程碑、没项目时不硬填，PATCH 只带受理人。"""
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    calls = []
+
+    def fake_gh(method, path, payload=None):
+        calls.append((method, path, payload))
+        if path.startswith("/repos/owner/repo/labels"):
+            return [{"name": "bug"}]
+        if path.startswith("/repos/owner/repo/milestones"):
+            return []
+        if path == "/graphql":
+            return {"data": {"repository": {"projectsV2": {"nodes": []}, "issueTypes": {"nodes": []},
+                                            "issueFields": {"nodes": []}}}}
+        return None
+
+    monkeypatch.setattr(issue_triage, "gh", fake_gh)
+    monkeypatch.setattr(
+        issue_triage,
+        "llm",
+        lambda title, body, *a, **k: {"labels": ["bug"], "comment": "补版本号"},
+    )
+
+    assert issue_triage.main() == 0
+    assert [c for c in calls if c[0] == "PATCH"][0][2] == {"assignees": ["owner"]}
+    assert not [c for c in calls if c[1] == "/graphql" and "addProjectV2ItemById" in c[2]["query"]]
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ("blocked by #12", 12),
+        ("Blocked By #7 才能继续", 7),
+        ("被 #30 阻塞", 30),
+        # 只是提到被谁修过，不是依赖关系，不能连
+        ("被 #30 修复了，所以不用等", 0),
+        ("没有依赖", 0),
+        ("", 0),
+    ],
+)
+def test_blocked_by_number_only_trusts_explicit_wording(body, expected):
+    assert issue_triage.blocked_by_number(body) == expected
