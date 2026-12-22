@@ -1,7 +1,7 @@
-"""新 PR 的元数据：受理人、标签、（必要时）审查者。
+"""新 PR 的元数据：受理人、标签、里程碑、项目看板、（必要时）审查者。
 
-在 PR-Agent 之前跑，保证「先安排、再评审」。仓库没有里程碑、Projects 也不可用，
-这两项不处理，避免填不存在的值。
+在 PR-Agent 之前跑，保证「先安排、再评审」。里程碑和项目运行时查，
+容器不存在就跳过，不硬填不存在的值。
 """
 
 import json
@@ -43,6 +43,72 @@ def gh(method: str, path: str, payload: dict | None = None) -> int:
         return exc.code
 
 
+def gh_json(path: str):
+    """读接口：拿不到就返回 None，元数据补不上不该让整步变红。"""
+    req = urllib.request.Request(
+        API + path,
+        headers={
+            "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
+            "Accept": "application/vnd.github+json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.loads(resp.read() or b"null")
+    except Exception:
+        return None
+
+
+def graphql(query: str, variables: dict | None = None) -> dict:
+    """项目看板只有 GraphQL 能写。"""
+    req = urllib.request.Request(
+        API + "/graphql",
+        data=json.dumps({"query": query, "variables": variables or {}}).encode(),
+        method="POST",
+        headers={
+            "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.loads(resp.read() or b"{}")
+    except Exception as exc:
+        print(f"::warning title=GraphQL 请求失败::{type(exc).__name__}: {exc}")
+        return {}
+
+
+def first_open_milestone(repo: str) -> int:
+    """仓库里第一个未关闭里程碑的编号；没有就返回 0，不硬填。"""
+    items = gh_json(f"/repos/{repo}/milestones?state=open&per_page=1")
+    for item in items or []:
+        if item.get("number"):
+            return int(item["number"])
+    return 0
+
+
+def repo_project_id(repo: str) -> str:
+    """仓库关联的第一个 Projects v2 的 id；没有就返回空串。"""
+    owner, _, name = repo.partition("/")
+    data = graphql(
+        "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){"
+        "projectsV2(first:1){nodes{id}}}}",
+        {"owner": owner, "name": name},
+    )
+    nodes = (((data.get("data") or {}).get("repository") or {}).get("projectsV2") or {}).get("nodes") or []
+    return str(nodes[0]["id"]) if nodes and nodes[0].get("id") else ""
+
+
+def add_to_project(project_id: str, content_id: str) -> int:
+    data = graphql(
+        "mutation($project:ID!,$content:ID!){addProjectV2ItemById("
+        "input:{projectId:$project,contentId:$content}){item{id}}}",
+        {"project": project_id, "content": content_id},
+    )
+    return 0 if (data.get("data") or {}).get("addProjectV2ItemById") else 1
+
+
 def main() -> int:
     with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as fh:
         event = json.load(fh)
@@ -70,22 +136,30 @@ def main() -> int:
             files = [f["filename"] for f in json.loads(resp.read())]
 
     labels = labels_for(files)
+    milestone = first_open_milestone(repo)
+    project = repo_project_id(repo)
     plan = {
         "repo": repo,
         "pr": number,
         "author": author,
         "assignee": owner,
         "labels": labels,
+        "milestone": milestone,
+        "project": bool(project),
         "reviewer": owner if author != owner else None,
-        "note": "仓库无里程碑、Projects 不可用，两项跳过",
     }
     print(json.dumps(plan, ensure_ascii=False, indent=2))
     if os.environ.get("DRY_RUN") == "1":
         return 0
 
-    gh("PATCH", f"/repos/{repo}/issues/{number}", {"assignees": [owner]})
+    patch = {"assignees": [owner]}
+    if milestone:
+        patch["milestone"] = milestone
+    gh("PATCH", f"/repos/{repo}/issues/{number}", patch)
     if labels:
         gh("POST", f"/repos/{repo}/issues/{number}/labels", {"labels": labels})
+    if project and pr.get("node_id"):
+        add_to_project(project, pr["node_id"])
     # GitHub 不允许请求 PR 作者本人做审查者，作者是所有者时跳过
     if plan["reviewer"]:
         gh("POST", f"/repos/{repo}/pulls/{number}/requested_reviewers", {"reviewers": [owner]})
