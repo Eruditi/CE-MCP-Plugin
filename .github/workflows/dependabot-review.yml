@@ -1,0 +1,53 @@
+name: Dependabot PR Agent
+
+# Dependabot 触发的 pull_request 事件拿不到普通 Actions secrets，令牌只读；
+# pull_request_target 在默认分支上下文运行，可访问完整 secrets 与写权限。
+# 安全边界：只放行本仓 dependabot[bot] 分支，checkout 钉默认分支且不执行 PR 代码。
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+jobs:
+  pr_agent:
+    if: >-
+      github.event.sender.login == 'dependabot[bot]'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    env:
+      PR_AGENT_KEY: ${{ secrets.PR_AGENT_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: 未配置 PR_AGENT_KEY
+        if: env.PR_AGENT_KEY == ''
+        run: |
+          echo "::warning title=Dependabot PR Agent 未运行::未配置 secrets.PR_AGENT_KEY，本次没有评审意见"
+          echo "### ⚠️ 没有配置 PR_AGENT_KEY，本次没有评审意见" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: PR Agent
+        if: env.PR_AGENT_KEY != ''
+        uses: the-pr-agent/pr-agent@e34269a5faca6de7c5ef29b0a8eee417ee3019d0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENAI__KEY: ${{ secrets.PR_AGENT_KEY }}
+          OPENAI__API_BASE: ${{ secrets.LLM_API_BASE }}
+          config.model: "openai/${{ secrets.LLM_MODEL }}"
+          config.custom_model_max_tokens: "128000"
+          config.fallback_models: "[]"
+          config.reasoning_effort: "none"
+          config.num_retries: "1"
+          config.ai_timeout: "240"
+          config.num_max_findings: "4"
+          config.response_language: "zh-CN"
+          github_action_config.auto_review: "true"
+          github_action_config.auto_describe: "false"
+          github_action_config.auto_improve: "false"
+          github_action_config.pr_actions: '["opened", "reopened", "synchronize", "ready_for_review"]'

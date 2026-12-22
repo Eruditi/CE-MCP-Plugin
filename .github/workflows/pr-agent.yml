@@ -62,15 +62,15 @@ jobs:
           # 显式关推理链（最快）；不设的话 PR-Agent 默认发 medium，6.8-flash 也能吃下（15.1s）
           config.reasoning_effort: "none"
           # 提速：默认 num_retries=4 会让失败请求反复重试（实测单次运行挂到 8 分钟），
-          # ai_timeout 180→240（review 与 improve 各占一次调用，180 贴边），发现条目上限 6→4
+          # ai_timeout 180→240（留出模型抖动余量），发现条目上限 6→4
           config.num_retries: "1"
           config.ai_timeout: "240"
           config.num_max_findings: "4"
           # 评审输出用中文
           config.response_language: "zh-CN"
           github_action_config.auto_review: "true"
-          # improve 开着：review 之外再出可直接提交的改进建议；describe 保持关闭
+          # improve 关闭：实测只出 review，improve 从未产出建议，关掉省一次模型调用；describe 保持关闭
           github_action_config.auto_describe: "false"
-          github_action_config.auto_improve: "true"
+          github_action_config.auto_improve: "false"
           # PR-Agent 默认跳过 synchronize，这里显式加上，PR 更新后才会重评
           github_action_config.pr_actions: '["opened", "reopened", "synchronize", "ready_for_review"]'
