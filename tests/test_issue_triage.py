@@ -154,6 +154,8 @@ def test_repo_labels_keep_real_names_and_drop_pr_only(monkeypatch):
             {"name": "Review effort 1/5"},
             {"name": "dependencies"},
             {"name": "Bug"},
+            {"name": "bad{label}"},
+            {"name": "换\n行"},
         ],
     )
 

@@ -109,6 +109,15 @@ def pick_labels(raw, allowed: dict[str, str] | None = None) -> list[str]:
     return picked[:2]
 
 
+def _safe_name(name: str) -> bool:
+    """标签/类型/选项名都会拼进 prompt：带花括号或换行的名字直接剔掉。
+
+    这些名字只有仓库有写权限的人能改，但拼进模板和 prompt 之前多一道过滤，
+    省得哪天名字里冒出个占位符或换行把提示词结构搅乱。
+    """
+    return bool(name) and not any(ch in name for ch in "{}") and "\n" not in name and "\r" not in name
+
+
 def repo_labels(repo: str) -> dict[str, str]:
     """仓库里真实存在的标签：小写名 -> 原始名。
 
@@ -128,7 +137,7 @@ def repo_labels(repo: str) -> dict[str, str]:
     for item in raw or []:
         name = str((item or {}).get("name") or "").strip()
         low = name.lower()
-        if not name or low in PR_ONLY or low.startswith("review effort") or low in found:
+        if not name or not _safe_name(name) or low in PR_ONLY or low.startswith("review effort") or low in found:
             continue
         found[low] = name
     return found
@@ -180,7 +189,7 @@ def repo_issue_types(repo: str) -> dict[str, str]:
     return {
         str(node["name"]).lower(): node["id"]
         for node in nodes
-        if node.get("isEnabled") and node.get("name") and node.get("id")
+        if node.get("isEnabled") and _safe_name(str(node.get("name") or "")) and node.get("id")
     }
 
 
@@ -224,14 +233,14 @@ def repo_issue_fields(repo: str) -> dict[str, dict]:
     nodes = (repository.get("issueFields") or {}).get("nodes") or []
     fields: dict[str, dict] = {}
     for node in nodes:
-        if not node.get("id") or not node.get("name"):
+        if not node.get("id") or not _safe_name(str(node.get("name") or "")):
             continue
         fields[str(node["name"]).strip().lower()] = {
             "id": node["id"],
             "options": {
                 str(option["name"]).strip().lower(): option["id"]
                 for option in node.get("options") or []
-                if option.get("id") and option.get("name")
+                if option.get("id") and _safe_name(str(option.get("name") or ""))
             },
         }
     return fields
