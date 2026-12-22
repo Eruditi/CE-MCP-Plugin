@@ -22,6 +22,8 @@ jobs:
     permissions:
       contents: read
       issues: write
+      # 把议题/PR 加进项目看板要这个权限
+      projects: write
       pull-requests: write
     env:
       PR_AGENT_KEY: ${{ secrets.PR_AGENT_KEY }}
