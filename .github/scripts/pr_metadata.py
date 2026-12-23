@@ -6,10 +6,33 @@
 
 import json
 import os
+import re
 import urllib.request
 
 API = "https://api.github.com"
 ALLOWED = {"documentation", "github_actions", "python", "bug", "question", "enhancement"}
+
+# 分支名 issue-42 / fix/issue-42，或标题里带 #42
+ISSUE_REF = re.compile(r"issue[-_/](\d+)|#(\d+)", re.I)
+# GitHub 只认这些词后面的编号才会把 PR 关联到议题
+CLOSING = re.compile(r"\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)\s*#(\d+)\b", re.I)
+
+
+def closing_issues(body: str) -> set[int]:
+    return {int(n) for n in CLOSING.findall(body or "")}
+
+
+def referenced_issue(pr: dict) -> int:
+    """从分支名找议题号，找不到再看标题。
+
+    「开发」栏只能靠 PR 正文里的 closing 关键字建立，没有直接建链接的接口，
+    所以这里只负责把编号认准，剩下的交给 GitHub 自己关联。
+    """
+    head = str((pr.get("head") or {}).get("ref") or "")
+    match = ISSUE_REF.search(head) or ISSUE_REF.search(str(pr.get("title") or ""))
+    if not match:
+        return 0
+    return int(match.group(1) or match.group(2) or 0)
 
 
 def labels_for(files: list[str]) -> list[str]:
@@ -138,6 +161,7 @@ def main() -> int:
     labels = labels_for(files)
     milestone = first_open_milestone(repo)
     project = repo_project_id(repo)
+    linked = referenced_issue(pr)
     plan = {
         "repo": repo,
         "pr": number,
@@ -146,6 +170,7 @@ def main() -> int:
         "labels": labels,
         "milestone": milestone,
         "project": bool(project),
+        "linked_issue": linked,
         "reviewer": owner if author != owner else None,
     }
     print(json.dumps(plan, ensure_ascii=False, indent=2))
@@ -160,6 +185,17 @@ def main() -> int:
         gh("POST", f"/repos/{repo}/issues/{number}/labels", {"labels": labels})
     if project and pr.get("node_id"):
         add_to_project(project, pr["node_id"])
+    body = pr.get("body") or ""
+    if linked and linked not in closing_issues(body):
+        target = gh_json(f"/repos/{repo}/issues/{linked}")
+        # issues 接口对 PR 也返回数据，加一道判断：只关联真正的议题
+        if target and not target.get("pull_request"):
+            gh(
+                "PATCH",
+                f"/repos/{repo}/pulls/{number}",
+                # 只追加一行，作者写的正文一个字不动
+                {"body": (body.rstrip() + f"\n\nFixes #{linked}").lstrip()},
+            )
     # GitHub 不允许请求 PR 作者本人做审查者，作者是所有者时跳过
     if plan["reviewer"]:
         gh("POST", f"/repos/{repo}/pulls/{number}/requested_reviewers", {"reviewers": [owner]})
