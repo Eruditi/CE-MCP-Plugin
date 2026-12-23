@@ -32,7 +32,7 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
-      # 先补元数据，再出评审：受理人 / 标签 / 审查者
+      # 先补元数据，再出评审：标签（按文件动态）+ 开发栏 issue 关联
       - name: 补 PR 元数据
         if: github.event_name == 'pull_request'
         env:
