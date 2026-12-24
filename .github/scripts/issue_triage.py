@@ -7,6 +7,7 @@
 import json
 import os
 import re
+import urllib.parse
 import urllib.request
 
 API = "https://api.github.com"
@@ -147,6 +148,36 @@ def repo_labels(repo: str) -> dict[str, str]:
             continue
         found[low] = name
     return found
+
+
+# 议题分类标签：重跑分类时只在这几个里面增删，help wanted / good first issue 之类不碰
+TRIAGE_MANAGED = set(BASE_LABELS)
+
+
+def sync_labels(repo: str, number: int, want: list[str]) -> None:
+    """议题标签对账：重新分类时旧分类标签要撤掉，不能只往后追加。
+
+    以前重开或重跑只在标签为空时追加，模型把 bug 改判成 enhancement 之后，
+    议题上会同时挂着两个互相矛盾的分类标签。
+    """
+    try:
+        current = gh("GET", f"/repos/{repo}/issues/{number}/labels?per_page=100") or []
+    except Exception as exc:  # 取不到现有标签就只做追加，不冒误删的风险
+        print(f"::warning title=现有标签取不到::{type(exc).__name__}")
+        current = []
+
+    names = [str((item or {}).get("name") or "") for item in current]
+    have = {name.lower() for name in names if name}
+    want_low = {name.lower() for name in want}
+    for name in names:
+        if name and name.lower() in TRIAGE_MANAGED and name.lower() not in want_low:
+            gh(
+                "DELETE",
+                f"/repos/{repo}/issues/{number}/labels/{urllib.parse.quote(name, safe='')}",
+            )
+    add = [name for name in want if name.lower() not in have]
+    if add:
+        gh("POST", f"/repos/{repo}/issues/{number}/labels", {"labels": add})
 
 
 def gh(method: str, path: str, payload: dict | None = None):
@@ -403,9 +434,12 @@ def main() -> int:
     patch = {"assignees": [owner]}
     if milestone:
         patch["milestone"] = milestone
-    gh("PATCH", f"/repos/{repo}/issues/{number}", patch)
+    try:
+        gh("PATCH", f"/repos/{repo}/issues/{number}", patch)
+    except Exception as exc:  # 安排不上不该连累分类和回复
+        print(f"::warning title=议题安排未完成::{type(exc).__name__}: {exc}")
     if labels:
-        gh("POST", f"/repos/{repo}/issues/{number}/labels", {"labels": labels})
+        sync_labels(repo, number, labels)
     if issue_type and issue.get("node_id"):
         try:
             set_issue_type(issue["node_id"], types[issue_type])
