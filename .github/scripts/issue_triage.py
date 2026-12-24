@@ -434,7 +434,10 @@ def main() -> int:
     patch = {"assignees": [owner]}
     if milestone:
         patch["milestone"] = milestone
-    gh("PATCH", f"/repos/{repo}/issues/{number}", patch)
+    try:
+        gh("PATCH", f"/repos/{repo}/issues/{number}", patch)
+    except Exception as exc:  # 安排不上不该连累分类和回复
+        print(f"::warning title=议题安排未完成::{type(exc).__name__}: {exc}")
     if labels:
         sync_labels(repo, number, labels)
     if issue_type and issue.get("node_id"):
