@@ -155,13 +155,16 @@ def main() -> int:
     # 作者就是仓库里唯一的协作者时，请求自审会被 GitHub 直接拒（422
     # Review cannot be requested from pull request author），只能留空
     want_reviewer = bool(author) and author != owner
+    # 比较统一按小写：标签名大小写不一致时不该出现「删掉再加回」的往返
+    want = {name.lower() for name in labels}
+    have = {name.lower() for name in current}
     plan = {
         "repo": repo,
         "pr": number,
         "labels": labels,
-        "labels_to_add": [name for name in labels if name not in current],
+        "labels_to_add": [name for name in labels if name.lower() not in have],
         "labels_to_drop": [
-            name for name in current if name.lower() in MANAGED and name not in labels
+            name for name in current if name.lower() in MANAGED and name.lower() not in want
         ],
         "assignee": owner,
         "reviewer": owner if want_reviewer else None,

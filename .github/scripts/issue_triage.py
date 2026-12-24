@@ -431,9 +431,10 @@ def main() -> int:
                 set_blocked_by(issue["node_id"], blocker_id)
         except Exception as exc:
             print(f"::warning title=阻塞关系未设置::{type(exc).__name__}: {exc}")
-    if os.environ.get("UPDATE_ONLY") == "1":
-        # 议题被重开时只对账分类，不再重复回复一遍
-        print("update only: skip comment")
+    action = os.environ.get("ISSUE_ACTION") or "opened"
+    if action != "opened":
+        # 重开只对账分类，不再重复回复一遍
+        print(f"skip comment: action={action}")
         return 0
     gh("POST", f"/repos/{repo}/issues/{number}/comments", {"body": comment})
     return 0
