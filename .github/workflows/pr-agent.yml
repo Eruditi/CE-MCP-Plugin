@@ -14,6 +14,11 @@ on:
   issue_comment:
     types: [created]
 
+# 同一条 PR 的多次运行串行执行：并发的两次运行会同时看到「没有评审记录」，各自补一条，审查者栏就出现重复记录
+concurrency:
+  group: pr-agent-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: false
+
 jobs:
   pr_agent:
     # 只跑本仓 PR；手动命令限定仓库所有者
@@ -84,7 +89,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          seen=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews?per_page=100" \
+          seen=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews?per_page=30" \
             --jq "[.[] | select(.commit_id==\"$SHA\")] | length")
           if [ "$seen" -gt 0 ]; then
             echo "本提交已有 $seen 条审查记录，跳过"
