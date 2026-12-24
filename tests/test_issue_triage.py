@@ -175,7 +175,10 @@ def test_security_issue_gets_the_repo_security_label(event, monkeypatch):
 
     def fake_gh(method, path, payload=None):
         calls.append((method, path, payload))
-        return labels_api if method == "GET" else None
+        if method != "GET":
+            return None
+        # 仓库标签清单与「这条议题上已有的标签」是两个端点，不能都返回同一份
+        return [] if "/issues/" in path else labels_api
 
     monkeypatch.setattr(issue_triage, "gh", fake_gh)
     monkeypatch.setattr(
@@ -446,3 +449,31 @@ def test_issue_without_containers_is_left_clean(event, monkeypatch):
 )
 def test_blocked_by_number_only_trusts_explicit_wording(body, expected):
     assert issue_triage.blocked_by_number(body) == expected
+
+
+def test_reclassification_drops_the_old_label(event, monkeypatch):
+    """回归：bug 改判成 enhancement 后，议题上不该同时挂着两个分类标签。
+
+    help wanted 这类人工标签不在对账范围内，撤标签时不能碰。
+    """
+    monkeypatch.setenv("GITHUB_TOKEN", "t")
+    monkeypatch.setenv("ISSUE_ACTION", "reopened")
+    calls = []
+
+    def fake_gh(method, path, payload=None):
+        calls.append((method, path, payload))
+        if method != "GET":
+            return None
+        if "/issues/" in path:
+            return [{"name": "bug"}, {"name": "help wanted"}]
+        return [{"name": "bug"}, {"name": "enhancement"}]
+
+    monkeypatch.setattr(issue_triage, "gh", fake_gh)
+    monkeypatch.setattr(
+        issue_triage, "llm", lambda title, body, *a, **k: {"labels": ["enhancement"], "comment": "改判"}
+    )
+
+    assert issue_triage.main() == 0
+    assert ("DELETE", "/repos/owner/repo/issues/7/labels/bug", None) in calls
+    assert ("POST", "/repos/owner/repo/issues/7/labels", {"labels": ["enhancement"]}) in calls
+    assert not [path for method, path, _ in calls if method == "DELETE" and "help" in path], calls

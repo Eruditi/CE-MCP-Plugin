@@ -5,7 +5,7 @@ name: Issue Triage
 
 on:
   issues:
-    types: [opened]
+    types: [opened, reopened]
 
 jobs:
   triage:
@@ -36,4 +36,6 @@ jobs:
           LLM_KEY: ${{ secrets.PR_AGENT_KEY }}
           API_BASE: ${{ secrets.LLM_API_BASE }}
           MODEL: ${{ secrets.LLM_MODEL }}
+          # 原始动作名直接交给脚本判断，不在表达式里拼条件（拼错了整条工作流起不来）
+          ISSUE_ACTION: ${{ github.event.action }}
         run: python .github/scripts/issue_triage.py
