@@ -14,6 +14,12 @@ API = "https://api.github.com"
 BASE_LABELS = ("bug", "documentation", "question", "enhancement", "invalid")
 # PR 流水线专用标签，标到议题上只会误导人
 PR_ONLY = {"dependencies", "python", "github_actions"}
+# 模型挑的标签对不上仓库清单时按议题类型兜底：类型是仓库自己开的枚举，比标签稳
+TYPE_FALLBACK = {
+    "bug": ("bug",),
+    "feature": ("enhancement",),
+    "task": ("enhancement", "chore"),
+}
 PROMPT = """你在帮这个仓库的维护者处理一条新议题。
 任务：
 1. 从这些标签里挑 1-2 个最贴切的：{labels}
@@ -369,6 +375,16 @@ def main() -> int:
         if result.get("labels") and not labels:
             # 模型给了标签但一个都没对上，别让它悄悄消失
             print(f"::warning title=标签未识别::模型给出的标签 {result.get('labels')!r} 不在可选范围内")
+        if not labels:
+            # 一个标签都没打上时按类型兜底。仓库里通常有 enhancement/bug，
+            # 却不一定有 task——实测 #48 就因此一个标签都没打上，运行还显示成功
+            for fallback in TYPE_FALLBACK.get(issue_type, ()):
+                if fallback in allowed:
+                    labels = [allowed[fallback]]
+                    print(f"::notice title=标签按类型兜底::类型 {issue_type!r} -> {labels[0]}")
+                    break
+        if not labels:
+            print("::warning title=议题未打标签::没有可用标签，这条议题只靠类型/严重度分类")
     except Exception as exc:  # 模型侧怎么坏，议题也得有人回
         print(f"::warning title=议题自动分类未完成::{type(exc).__name__}: {exc}")
         labels, issue_type, severity, comment = [], "", "", ""
@@ -415,6 +431,10 @@ def main() -> int:
                 set_blocked_by(issue["node_id"], blocker_id)
         except Exception as exc:
             print(f"::warning title=阻塞关系未设置::{type(exc).__name__}: {exc}")
+    if os.environ.get("UPDATE_ONLY") == "1":
+        # 议题被重开时只对账分类，不再重复回复一遍
+        print("update only: skip comment")
+        return 0
     gh("POST", f"/repos/{repo}/issues/{number}/comments", {"body": comment})
     return 0
 
