@@ -5,4 +5,4 @@
 mcp>=1.28,<2  # v2.0.0 removed mcp.server.fastmcp; code still imports it (issue #9)
 
 # Windows API bindings - Required for Named Pipe communication
-pywin32>=312
+pywin32>=312,<400  # the 3xx line the bridge was built on; 400+ is a new major
