@@ -1,7 +1,8 @@
-"""新 PR 的元数据：按改动文件补标签，并把 PR 关联到议题。
+"""新 PR 的元数据：受理人、审查者、标签，并把 PR 关联到议题。
 
 在 PR-Agent 之前跑，保证「先安排、再评审」。标签先按改动文件推类别，
 再跟仓库真实标签取交集——仓库没有的标签不打，标签清单变动也不会让本脚本失效。
+标签按「期望集合 vs 现有集合」对账：PR 改了文件后旧类别会被撤掉，不只是往后追加。
 
 「开发」栏没有直接建链接的接口：GitHub 只认 PR 正文里的 closing 关键字
 （Fixes / Closes / Resolves #N）。这里只负责把编号认准、缺时补一行，
@@ -11,6 +12,8 @@
 import json
 import os
 import re
+import urllib.error
+import urllib.parse
 import urllib.request
 
 API = "https://api.github.com"
@@ -19,6 +22,18 @@ API = "https://api.github.com"
 ISSUE_REF = re.compile(r"issue[-_/](\d+)|#(\d+)", re.I)
 # GitHub 只认这些词后面的编号才会把 PR 关联到议题
 CLOSING = re.compile(r"\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)\s*#(\d+)\b", re.I)
+
+# 本脚本负责的标签：更新时只在这几个里面增删，Review effort、人工打的标签一律不碰
+MANAGED = {"documentation", "github_actions", "python", "c++", "dependencies"}
+# 依赖清单按文件名认，不按后缀：改 requirements.txt 的 PR 以前一个标签都拿不到
+DEPENDENCY_FILES = {
+    "pyproject.toml",
+    "package.json",
+    "package-lock.json",
+    "poetry.lock",
+    "Pipfile",
+    "environment.yml",
+}
 
 
 def closing_issues(body: str) -> set[int]:
@@ -50,8 +65,11 @@ def label_categories(files: list[str]) -> list[str]:
     """按改动文件路径推标签类别；未覆盖的路径不打标签。"""
     picked: set[str] = set()
     for name in files:
+        base = name.rsplit("/", 1)[-1]
         if name.startswith(".github/"):
             picked.add("github_actions")
+        elif base in DEPENDENCY_FILES or (base.startswith("requirements") and base.endswith(".txt")):
+            picked.add("dependencies")
         elif name.endswith((".c", ".h", ".cpp", ".cc", ".sln", ".vcxproj")):
             picked.add("c++")
         elif name.endswith(".md"):
@@ -59,6 +77,12 @@ def label_categories(files: list[str]) -> list[str]:
         elif name.startswith("mcp_server/") and name.endswith(".py"):
             picked.add("python")
     return sorted(picked)
+
+
+def current_labels(repo: str, number: int) -> list[str]:
+    """PR 现有标签：取不到就当空集，对账退化成只追加，不会误删。"""
+    raw = gh_json(f"/repos/{repo}/issues/{number}/labels?per_page=100") or []
+    return [str(item.get("name") or "") for item in raw if item.get("name")]
 
 
 def repo_labels(repo: str) -> set[str]:
@@ -124,19 +148,42 @@ def main() -> int:
     ]
 
     labels = labels_for(files, repo_labels(repo))
+    current = current_labels(repo, number)
     linked = referenced_issue(pr)
+    owner = event["repository"]["owner"]["login"]
+    author = str((pr.get("user") or {}).get("login") or "")
+    # 作者就是仓库里唯一的协作者时，请求自审会被 GitHub 直接拒（422
+    # Review cannot be requested from pull request author），只能留空
+    want_reviewer = bool(author) and author != owner
+    # 比较统一按小写：标签名大小写不一致时不该出现「删掉再加回」的往返
+    want = {name.lower() for name in labels}
+    have = {name.lower() for name in current}
     plan = {
         "repo": repo,
         "pr": number,
         "labels": labels,
+        "labels_to_add": [name for name in labels if name.lower() not in have],
+        "labels_to_drop": [
+            name for name in current if name.lower() in MANAGED and name.lower() not in want
+        ],
+        "assignee": owner,
+        "reviewer": owner if want_reviewer else None,
         "linked_issue": linked,
     }
     print(json.dumps(plan, ensure_ascii=False, indent=2))
     if os.environ.get("DRY_RUN") == "1":
         return 0
 
-    if labels:
-        gh("POST", f"/repos/{repo}/issues/{number}/labels", {"labels": labels})
+    # 先安排：受理人（以前这里被当成死代码删了，PR 侧栏一直是空的）
+    gh("PATCH", f"/repos/{repo}/issues/{number}", {"assignees": [owner]})
+    for name in plan["labels_to_drop"]:
+        gh("DELETE", f"/repos/{repo}/issues/{number}/labels/{urllib.parse.quote(name, safe='')}")
+    if plan["labels_to_add"]:
+        gh("POST", f"/repos/{repo}/issues/{number}/labels", {"labels": plan["labels_to_add"]})
+    if want_reviewer:
+        gh("POST", f"/repos/{repo}/pulls/{number}/requested_reviewers", {"reviewers": [owner]})
+    else:
+        print("::notice title=审查者留空::作者即唯一协作者，GitHub 不允许请求自己审查（422）")
     if linked and linked not in closing_issues(pr.get("body") or ""):
         target = gh_json(f"/repos/{repo}/issues/{linked}")
         # issues 接口对 PR 也返回数据，加一道判断：只关联真正的议题
