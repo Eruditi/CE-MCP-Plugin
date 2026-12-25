@@ -109,6 +109,18 @@ def first_open_milestone(repo: str) -> int:
     return 0
 
 
+def repo_reviewers(repo: str, author: str) -> list[str]:
+    """仓库里除作者外的真实协作者；GitHub App/bot 不能作为审查者（请求会假成功）。"""
+    raw = gh_json(f"/repos/{repo}/collaborators?per_page=100") or []
+    return sorted({
+        str(item["login"])
+        for item in raw
+        if item.get("login")
+        and str(item["login"]).lower() != author.lower()
+        and str(item.get("type") or "").lower() != "bot"
+    })
+
+
 def gh(method: str, path: str, payload: dict | None = None):
     req = urllib.request.Request(
         API + path,
@@ -176,7 +188,11 @@ def main() -> int:
     current = current_labels(repo, number)
     owner = event["repository"]["owner"]["login"]
     author = str((pr.get("user") or {}).get("login") or "")
-    want_reviewer = bool(author) and author != owner
+    reviewers = repo_reviewers(repo, author)
+    have_reviewers = {
+        str(item.get("login") or "").lower()
+        for item in (pr.get("requested_reviewers") or [])
+    }
     managed_low = {m.lower() for m in MANAGED}
     want = {name.lower() for name in labels}
     have = {name.lower() for name in current}
@@ -185,7 +201,8 @@ def main() -> int:
         "repo": repo, "pr": number, "labels": labels,
         "labels_to_add": [name for name in labels if name.lower() not in have],
         "labels_to_drop": [name for name in current if name.lower() in managed_low and name.lower() not in want],
-        "assignee": owner, "reviewer": owner if want_reviewer else None,
+        "assignee": owner, "reviewers": reviewers,
+        "reviewers_to_add": [name for name in reviewers if name.lower() not in have_reviewers],
         "milestone": milestone, "linked_issue": linked,
     }
     print(json.dumps(plan, ensure_ascii=False, indent=2))
@@ -200,10 +217,11 @@ def main() -> int:
         gh("DELETE", f"/repos/{repo}/issues/{number}/labels/{urllib.parse.quote(name, safe='')}")
     if plan["labels_to_add"]:
         gh("POST", f"/repos/{repo}/issues/{number}/labels", {"labels": plan["labels_to_add"]})
-    if want_reviewer:
-        gh("POST", f"/repos/{repo}/pulls/{number}/requested_reviewers", {"reviewers": [owner]})
+    if plan["reviewers_to_add"]:
+        gh("POST", f"/repos/{repo}/pulls/{number}/requested_reviewers",
+           {"reviewers": plan["reviewers_to_add"]})
     else:
-        print("::notice title=审查者留空::作者即唯一协作者，GitHub 不允许请求自己审查（422）")
+        print("::notice title=审查者留空::仓库暂无非作者人类协作者，新增协作者后自动填入")
     if linked and linked not in closing_issues(pr.get("body") or ""):
         target = gh_json(f"/repos/{repo}/issues/{linked}")
         if target and not target.get("pull_request"):
