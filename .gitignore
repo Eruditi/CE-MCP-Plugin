@@ -1,0 +1,20 @@
+# Visual Studio build output
+x64/
+Debug/
+Release/
+*.user
+*.suo
+*.sdf
+*.VC.db
+*.VC.opendb
+*.ipch
+*.obj
+*.pdb
+*.ilk
+*.tlog
+
+# Python (mcp_server)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
