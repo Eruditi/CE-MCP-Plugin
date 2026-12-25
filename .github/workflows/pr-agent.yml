@@ -63,3 +63,27 @@ jobs:
           github_action_config.auto_describe: "false"
           github_action_config.auto_improve: "false"
           github_action_config.pr_actions: '["opened", "reopened", "synchronize", "ready_for_review"]'
+
+      # 把评审机器人刚产出的真实评审报告原样转为正式审查，机器人据此进入审查者栏；删原评论避免重复
+      # 没有真实评审报告时直接跳过，不写任何占位文案或结论
+      - name: 真实评审转正式审查
+        if: >-
+          env.PR_AGENT_KEY != '' && github.event_name == 'pull_request' &&
+          contains(fromJSON('["opened","reopened","synchronize","ready_for_review"]'), github.event.action)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -e
+          payload=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
+            --jq '[.[] | select(.user.login=="github-actions[bot]" and (.body|contains("<!-- pr-agent:review:full -->")))] | last | {id, body}')
+          if [ "$payload" = "null" ] || [ -z "$payload" ]; then
+            echo "::notice title=无可搬运评审::本次没有评审报告，未登记正式审查"
+            exit 0
+          fi
+          cid=$(echo "$payload" | jq -r .id)
+          echo "$payload" | jq -r .body > review_body.md
+          jq -n --rawfile body review_body.md '{event:"COMMENT", body:$body}' > review_req.json
+          echo "body_bytes=$(wc -c < review_body.md) comment_id=$cid"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/reviews" --input review_req.json
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/comments/$cid"
