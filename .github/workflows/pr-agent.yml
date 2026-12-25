@@ -11,18 +11,11 @@ name: PR Agent
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  issue_comment:
-    types: [created]
-
-# 同一条 PR 的多次运行串行执行：并发的两次运行会同时看到「没有评审记录」，各自补一条，审查者栏就出现重复记录
-concurrency:
-  group: pr-agent-${{ github.event.pull_request.number || github.event.issue.number }}
-  cancel-in-progress: false
 
 jobs:
   pr_agent:
-    # 只跑本仓 PR；手动命令限定仓库所有者
-    if: "github.event.sender.type != 'Bot' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == github.repository_owner))"
+    # 只跑本仓 PR
+    if: github.event.sender.type != 'Bot' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -79,23 +72,3 @@ jobs:
           github_action_config.auto_improve: "false"
           # PR-Agent 默认跳过 synchronize，这里显式加上，PR 更新后才会重评
           github_action_config.pr_actions: '["opened", "reopened", "synchronize", "ready_for_review"]'
-
-      # PR-Agent 只在找到问题时才提交 review，没意见时「审查者」栏一直空着。
-      # 这里补一条审查记录，让作者一眼看出这条 PR 机器人已经看过。
-      - name: 记录审查者
-        if: success() && github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR: ${{ github.event.pull_request.number }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          seen=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews?per_page=100" \
-            --jq "[.[] | select(.commit_id==\"$SHA\" and .user.login==\"github-actions[bot]\")] | length")
-          if [ "$seen" -gt 0 ]; then
-            echo "本提交已有 $seen 条审查记录，跳过"
-            exit 0
-          fi
-          gh api -X POST "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews" \
-            -f commit_id="$SHA" -f event=COMMENT \
-            -f body="自动评审没有发现需要修改的地方。" || true
-
