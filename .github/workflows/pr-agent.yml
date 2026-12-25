@@ -89,13 +89,13 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          seen=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews?per_page=30" \
-            --jq "[.[] | select(.commit_id==\"$SHA\")] | length")
+          seen=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews?per_page=100" \
+            --jq "[.[] | select(.commit_id==\"$SHA\" and .user.login==\"github-actions[bot]\")] | length")
           if [ "$seen" -gt 0 ]; then
             echo "本提交已有 $seen 条审查记录，跳过"
             exit 0
           fi
           gh api -X POST "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews" \
             -f commit_id="$SHA" -f event=COMMENT \
-            -f body="自动评审没有发现需要修改的地方。"
+            -f body="自动评审没有发现需要修改的地方。" || true
 
