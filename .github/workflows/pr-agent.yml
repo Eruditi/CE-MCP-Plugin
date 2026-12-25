@@ -12,18 +12,18 @@ on:
 
 jobs:
   pr_agent:
-    # 只跑本仓 PR；普通回复触发元数据与继续评审，机器人自己发的 /review 只用来执行评审
+    # 只跑本仓 PR 与 PR 下的新回复
     if: >-
-      (github.event.sender.type != 'Bot' && (
+      github.event.sender.type != 'Bot' && (
         (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
-        (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.body != '/review')
-      )) ||
-      (github.event_name == 'issue_comment' && github.event.comment.body == '/review' && github.event.comment.user.login == 'github-actions[bot]')
+        (github.event_name == 'issue_comment' && github.event.issue.pull_request)
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: read
       issues: write
       pull-requests: write
+      repository-projects: write
     env:
       PR_AGENT_KEY: ${{ secrets.PR_AGENT_KEY }}
     steps:
@@ -34,7 +34,6 @@ jobs:
           persist-credentials: false
 
       - name: 补 PR 元数据
-        if: github.event_name == 'pull_request' || github.event.comment.body != '/review'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python .github/scripts/pr_metadata.py
@@ -45,8 +44,15 @@ jobs:
           echo "::warning title=PR Agent 未运行::未配置 secrets.PR_AGENT_KEY，本次没有评审意见"
           echo "### ⚠️ 没有配置 PR_AGENT_KEY，本次没有评审意见" >> "$GITHUB_STEP_SUMMARY"
 
+      # 回复事件本身不带评审命令：把本次事件载荷里的评论体改成 /review，
+      # 让下面的评审步骤在同一轮里直接执行，不依赖 GITHUB_TOKEN 发评论触发新运行
+      - name: 将回复转为评审命令
+        if: github.event_name == 'issue_comment'
+        run: |
+          python -c "import json,os;p=os.environ['GITHUB_EVENT_PATH'];d=json.load(open(p,encoding='utf-8'));d['comment']['body']='/review';json.dump(d,open(p,'w',encoding='utf-8'))"
+
       - name: PR Agent
-        if: env.PR_AGENT_KEY != '' && (github.event_name == 'pull_request' || github.event.comment.body == '/review')
+        if: env.PR_AGENT_KEY != ''
         uses: the-pr-agent/pr-agent@e34269a5faca6de7c5ef29b0a8eee417ee3019d0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -64,18 +70,3 @@ jobs:
           github_action_config.auto_describe: "false"
           github_action_config.auto_improve: "false"
           github_action_config.pr_actions: '["opened", "reopened", "synchronize", "ready_for_review"]'
-
-      # 新回复时借评审机器人自己的 /review 命令入口触发一次重评，跑完删掉这条临时评论，不留噪音
-      - name: 请求继续评审
-        if: success() && github.event_name == 'issue_comment' && github.event.comment.body != '/review' && github.event.comment.user.type != 'Bot'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ISSUE: ${{ github.event.issue.number }}
-        run: gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -f body="/review"
-
-      - name: 清理评审触发评论
-        if: always() && github.event_name == 'issue_comment' && github.event.comment.body == '/review' && github.event.comment.user.login == 'github-actions[bot]'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          COMMENT: ${{ github.event.comment.id }}
-        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT" || true
