@@ -48,6 +48,8 @@ python mcp_cheatengine.py
 
 跨主机 / WSL / 容器场景用 `ce_tcp_relay.py` 把命名管道转成 TCP。relay 默认绑定回环地址（`127.0.0.1` / `::1` 双栈，IPv6 回环 `::1` 可用），只监听本机，不对外暴露。
 
+relay 依赖单独装：`pip install -r requirements-tcp.txt`（pywin32）。
+
 ## 功能特性
 
 ### AI连接功能
