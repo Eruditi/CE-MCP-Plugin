@@ -1,6 +1,9 @@
-# Cheat Engine MCP Bridge - TCP transport dependencies
-# Install in the environment running the MCP server, for example:
-#   python3 -m pip install -r MCP_Server/requirements-tcp.txt
+# TCP transport dependencies (ce_tcp_relay.py: socket -> named pipe, Windows only)
+# The relay forwards the same length-prefixed JSON-RPC frames as mcp_cheatengine.py
+# and imports no MCP SDK code, so pywin32 is its only hard requirement.
 
-# MCP SDK (Model Context Protocol) - Required for AI agent communication
-mcp>=2.3.0,<3  # v2.0.0 removed mcp.server.fastmcp; pin until code is migrated to the v2 API
+# Windows API bindings - ce_tcp_relay.py imports win32file / pywintypes
+pywin32>=312,<400  # the 3xx line the bridge was built on; 400+ is a new major
+
+# MCP SDK - only needed when the MCP server itself runs in the same environment
+mcp>=1.28,<2  # v2.0.0 removed mcp.server.fastmcp; code still imports it (issue #9)
