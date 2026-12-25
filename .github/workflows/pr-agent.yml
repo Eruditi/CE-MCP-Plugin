@@ -23,7 +23,6 @@ jobs:
       contents: read
       issues: write
       pull-requests: write
-      repository-projects: write
     env:
       PR_AGENT_KEY: ${{ secrets.PR_AGENT_KEY }}
     steps:
@@ -39,20 +38,14 @@ jobs:
         run: python .github/scripts/pr_metadata.py
 
       - name: 未配置 PR_AGENT_KEY
-        if: env.PR_AGENT_KEY == ''
+        if: env.PR_AGENT_KEY == '' && github.event_name == 'pull_request'
         run: |
           echo "::warning title=PR Agent 未运行::未配置 secrets.PR_AGENT_KEY，本次没有评审意见"
           echo "### ⚠️ 没有配置 PR_AGENT_KEY，本次没有评审意见" >> "$GITHUB_STEP_SUMMARY"
 
-      # 回复事件本身不带评审命令：把本次事件载荷里的评论体改成 /review，
-      # 让下面的评审步骤在同一轮里直接执行，不依赖 GITHUB_TOKEN 发评论触发新运行
-      - name: 将回复转为评审命令
-        if: github.event_name == 'issue_comment'
-        run: |
-          python -c "import json,os;p=os.environ['GITHUB_EVENT_PATH'];d=json.load(open(p,encoding='utf-8'));d['comment']['body']='/review';json.dump(d,open(p,'w',encoding='utf-8'))"
-
+      # 回复事件只做元数据与标签对账；需要重评时回复 /review 触发评审命令
       - name: PR Agent
-        if: env.PR_AGENT_KEY != ''
+        if: env.PR_AGENT_KEY != '' && github.event_name == 'pull_request'
         uses: the-pr-agent/pr-agent@e34269a5faca6de7c5ef29b0a8eee417ee3019d0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
