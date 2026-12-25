@@ -5,11 +5,14 @@ name: Issue Triage
 
 on:
   issues:
-    types: [opened, reopened]
+    types: [opened, edited, reopened]
+  issue_comment:
+    types: [created]
 
 jobs:
   triage:
-    if: github.event.issue.user.type != 'Bot'
+    # 新议题、议题更新、议题回复都重新分类与对账标签；首评只在 opened 时发一次
+    if: github.event.sender.type != 'Bot' && (github.event_name == 'issues' || !github.event.issue.pull_request)
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -60,8 +60,11 @@ def _ask(payload: dict) -> dict:
     return json.loads(match.group(0))
 
 
-def llm(title: str, body: str, context: dict | None = None) -> dict:
+def llm(title: str, body: str, context: dict | None = None, extra: str = "") -> dict:
     ctx = context or {}
+    user = f"标题：{title}\n\n正文：\n{body[:6000]}"
+    if extra:
+        user += f"\n\n最新讨论：\n{extra[:2000]}"
     payload = {
         "model": os.environ["MODEL"],
         "messages": [
@@ -74,7 +77,7 @@ def llm(title: str, body: str, context: dict | None = None) -> dict:
                     or "无（本仓库没有严重度字段，severity 留空字符串）",
                 ),
             },
-            {"role": "user", "content": f"标题：{title}\n\n正文：\n{body[:6000]}"},
+            {"role": "user", "content": user},
         ],
         "max_tokens": 800,
         "temperature": 0.2,
@@ -389,6 +392,8 @@ def main() -> int:
         milestone = first_open_milestone(repo)
         project = repo_project_id(repo)
     severity_field = fields.get(SEVERITY_FIELD) or {}
+    comment_event = event.get("comment") or {}
+    extra = str(comment_event.get("body") or "") if comment_event else ""
     try:
         result = llm(
             issue.get("title") or "",
@@ -398,6 +403,7 @@ def main() -> int:
                 "types": list(types),
                 "severity": list(severity_field.get("options") or {}),
             },
+            extra=extra,
         )
         labels = pick_labels(result.get("labels"), allowed)
         issue_type = pick_issue_type(result.get("type"), types)
