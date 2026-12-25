@@ -63,3 +63,15 @@ jobs:
           github_action_config.auto_describe: "false"
           github_action_config.auto_improve: "false"
           github_action_config.pr_actions: '["opened", "reopened", "synchronize", "ready_for_review"]'
+
+      # 机器人以正式审查登记自己为审查者之一；只在真实评审步骤成功后执行，不写未经验证的结论
+      - name: 机器人登记审查
+        if: >-
+          env.PR_AGENT_KEY != '' && github.event_name == 'pull_request' &&
+          contains(fromJSON('["opened","reopened","synchronize","ready_for_review"]'), github.event.action)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pulls/${{ github.event.pull_request.number }}/reviews" \
+            -f event=COMMENT \
+            -f body="已按本仓流程执行自动评审，评审输出见本 PR 评论。"
