@@ -1,4 +1,4 @@
-"""PR 元数据：受理人、审查者、标签、里程碑、项目看板、关联议题。
+"""PR 元数据：受理人、审查者、标签、里程碑、关联议题。
 
 在评审之前跑，保证「先安排、再评审」。pull_request 与 issue_comment 事件都会跑：
 新更新或新回复时按当前文件、标题、关联议题重新对账标签（看情况增删），
@@ -109,34 +109,6 @@ def first_open_milestone(repo: str) -> int:
     return 0
 
 
-def graphql(query: str, variables: dict | None = None) -> dict:
-    return gh("POST", "/graphql", {"query": query, "variables": variables or {}}) or {}
-
-
-def repo_project_id(repo: str) -> str:
-    owner, _, name = repo.partition("/")
-    data = graphql(
-        "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){"
-        "projectsV2(first:1){nodes{id}}}}",
-        {"owner": owner, "name": name},
-    )
-    if data.get("errors"):
-        print(f"::warning title=项目清单取不到::{data['errors']}")
-        return ""
-    nodes = (((data.get("data") or {}).get("repository") or {}).get("projectsV2") or {}).get("nodes") or []
-    return str(nodes[0]["id"]) if nodes and nodes[0].get("id") else ""
-
-
-def add_to_project(project_id: str, content_id: str) -> None:
-    data = graphql(
-        "mutation($project:ID!,$content:ID!){addProjectV2ItemById("
-        "input:{projectId:$project,contentId:$content}){item{id}}}",
-        {"project": project_id, "content": content_id},
-    )
-    if data.get("errors"):
-        print(f"::warning title=未加入项目::{data['errors']}")
-
-
 def gh(method: str, path: str, payload: dict | None = None):
     req = urllib.request.Request(
         API + path,
@@ -209,13 +181,12 @@ def main() -> int:
     want = {name.lower() for name in labels}
     have = {name.lower() for name in current}
     milestone = first_open_milestone(repo)
-    project = repo_project_id(repo)
     plan = {
         "repo": repo, "pr": number, "labels": labels,
         "labels_to_add": [name for name in labels if name.lower() not in have],
         "labels_to_drop": [name for name in current if name.lower() in managed_low and name.lower() not in want],
         "assignee": owner, "reviewer": owner if want_reviewer else None,
-        "milestone": milestone, "project": bool(project), "linked_issue": linked,
+        "milestone": milestone, "linked_issue": linked,
     }
     print(json.dumps(plan, ensure_ascii=False, indent=2))
     if os.environ.get("DRY_RUN") == "1":
@@ -233,8 +204,6 @@ def main() -> int:
         gh("POST", f"/repos/{repo}/pulls/{number}/requested_reviewers", {"reviewers": [owner]})
     else:
         print("::notice title=审查者留空::作者即唯一协作者，GitHub 不允许请求自己审查（422）")
-    if project and pr.get("node_id"):
-        add_to_project(project, pr["node_id"])
     if linked and linked not in closing_issues(pr.get("body") or ""):
         target = gh_json(f"/repos/{repo}/issues/{linked}")
         if target and not target.get("pull_request"):
