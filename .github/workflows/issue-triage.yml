@@ -17,6 +17,7 @@ jobs:
     permissions:
       contents: read
       issues: write
+      repository-projects: write
     env:
       PR_AGENT_KEY: ${{ secrets.PR_AGENT_KEY }}
     steps:

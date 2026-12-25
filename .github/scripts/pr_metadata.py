@@ -120,16 +120,21 @@ def repo_project_id(repo: str) -> str:
         "projectsV2(first:1){nodes{id}}}}",
         {"owner": owner, "name": name},
     )
+    if data.get("errors"):
+        print(f"::warning title=项目清单取不到::{data['errors']}")
+        return ""
     nodes = (((data.get("data") or {}).get("repository") or {}).get("projectsV2") or {}).get("nodes") or []
     return str(nodes[0]["id"]) if nodes and nodes[0].get("id") else ""
 
 
 def add_to_project(project_id: str, content_id: str) -> None:
-    graphql(
+    data = graphql(
         "mutation($project:ID!,$content:ID!){addProjectV2ItemById("
         "input:{projectId:$project,contentId:$content}){item{id}}}",
         {"project": project_id, "content": content_id},
     )
+    if data.get("errors"):
+        print(f"::warning title=未加入项目::{data['errors']}")
 
 
 def gh(method: str, path: str, payload: dict | None = None):
