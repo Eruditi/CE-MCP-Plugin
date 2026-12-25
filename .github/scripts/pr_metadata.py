@@ -1,12 +1,8 @@
-"""新 PR 的元数据：受理人、审查者、标签，并把 PR 关联到议题。
+"""PR 元数据：受理人、审查者、标签、里程碑、项目看板、关联议题。
 
-在 PR-Agent 之前跑，保证「先安排、再评审」。标签先按改动文件推类别，
-再跟仓库真实标签取交集——仓库没有的标签不打，标签清单变动也不会让本脚本失效。
-标签按「期望集合 vs 现有集合」对账：PR 改了文件后旧类别会被撤掉，不只是往后追加。
-
-「开发」栏没有直接建链接的接口：GitHub 只认 PR 正文里的 closing 关键字
-（Fixes / Closes / Resolves #N）。这里只负责把编号认准、缺时补一行，
-作者写的其他正文一个字不动。
+在评审之前跑，保证「先安排、再评审」。pull_request 与 issue_comment 事件都会跑：
+新更新或新回复时按当前文件、标题、关联议题重新对账标签（看情况增删），
+并把可填字段一次填满。人工标签与评审机器人打的 Review effort 一律不碰。
 """
 
 import json
@@ -18,40 +14,37 @@ import urllib.request
 
 API = "https://api.github.com"
 
-# 分支名 issue-42 / fix/issue-42、标题或正文里的 #42
 ISSUE_REF = re.compile(r"issue[-_/](\d+)|#(\d+)", re.I)
-# GitHub 只认这些词后面的编号才会把 PR 关联到议题
 CLOSING = re.compile(r"\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)\s*#(\d+)\b", re.I)
 
-# 本脚本负责的标签：更新时只在这几个里面增删，Review effort、人工打的标签一律不碰
-MANAGED = {"documentation", "github_actions", "python", "c++", "dependencies"}
-# 依赖清单按文件名认，不按后缀：改 requirements.txt 的 PR 以前一个标签都拿不到
-DEPENDENCY_FILES = {
-    "pyproject.toml",
-    "package.json",
-    "package-lock.json",
-    "poetry.lock",
-    "Pipfile",
-    "environment.yml",
+# 本脚本负责的标签：对账时只在这些里面增删，Review effort 与人工标签一律不碰
+MANAGED = {
+    "documentation", "github_actions", "python", "c++", "dependencies",
+    "bug", "enhancement", "question", "Possible security concern",
 }
+DEPENDENCY_FILES = {
+    "pyproject.toml", "package.json", "package-lock.json",
+    "poetry.lock", "Pipfile", "environment.yml",
+}
+# 标题/分支关键词 -> 标签（小写比对，最后按仓库真实标签名落地）
+TITLE_RULES = (
+    (re.compile(r"fix|hotfix|bug|crash|error|regression", re.I), ("bug",)),
+    (re.compile(r"feat|feature|support|add\b", re.I), ("enhancement",)),
+    (re.compile(r"doc|readme|typo|changelog", re.I), ("documentation",)),
+    (re.compile(r"secur|vuln|cve|auth|token|secret", re.I), ("possible security concern",)),
+    (re.compile(r"dependabot|bump\b|upgrade", re.I), ("dependencies",)),
+)
 
 
 def closing_issues(body: str) -> set[int]:
-    """正文里已有的 closing 引用：这些 GitHub 自己会关联，不用补。"""
     return {int(n) for n in CLOSING.findall(body or "")}
 
 
 def referenced_issue(pr: dict) -> int:
-    """认出 PR 想关联的议题号，认不出返回 0，不做猜测式关联。
-
-    顺序：分支名 / 标题 → 正文里的裸引用。正文写了 #42 却没写 closing 词时
-    GitHub 不会建关联，补一行即可；已被 closing 覆盖的编号跳过。
-    """
     head = str((pr.get("head") or {}).get("ref") or "")
     match = ISSUE_REF.search(head) or ISSUE_REF.search(str(pr.get("title") or ""))
     if match:
         return int(match.group(1) or match.group(2) or 0)
-
     body = str(pr.get("body") or "")
     already = closing_issues(body)
     for ref in ISSUE_REF.finditer(body):
@@ -62,7 +55,6 @@ def referenced_issue(pr: dict) -> int:
 
 
 def label_categories(files: list[str]) -> list[str]:
-    """按改动文件路径推标签类别；未覆盖的路径不打标签。"""
     picked: set[str] = set()
     for name in files:
         base = name.rsplit("/", 1)[-1]
@@ -79,23 +71,68 @@ def label_categories(files: list[str]) -> list[str]:
     return sorted(picked)
 
 
+def extra_labels(repo: str, pr: dict, linked: int) -> list[str]:
+    """标题/分支关键词 + 关联议题的标签，补上文件类别推不出的分类。"""
+    text = f"{pr.get('title') or ''} {(pr.get('head') or {}).get('ref') or ''}"
+    picked: set[str] = set()
+    for pattern, names in TITLE_RULES:
+        if pattern.search(text):
+            picked.update(names)
+    if linked:
+        issue = gh_json(f"/repos/{repo}/issues/{linked}") or {}
+        for item in issue.get("labels") or []:
+            name = str((item or {}).get("name") or "")
+            if name.lower() in {m.lower() for m in MANAGED}:
+                picked.add(name.lower())
+    return sorted(picked)
+
+
 def current_labels(repo: str, number: int) -> list[str]:
-    """PR 现有标签：取不到就当空集，对账退化成只追加，不会误删。"""
     raw = gh_json(f"/repos/{repo}/issues/{number}/labels?per_page=100") or []
     return [str(item.get("name") or "") for item in raw if item.get("name")]
 
 
-def repo_labels(repo: str) -> set[str]:
-    """仓库真实标签名；取不到就返回空集，宁可少打也不硬造。"""
+def repo_labels(repo: str) -> dict[str, str]:
+    """仓库真实标签：小写名 -> 原始名。"""
     raw = gh_json(f"/repos/{repo}/labels?per_page=100") or []
-    return {str(item["name"]) for item in raw if item.get("name")}
+    return {
+        str(item["name"]).strip().lower(): str(item["name"]).strip()
+        for item in raw if item.get("name")
+    }
 
 
-def labels_for(files: list[str], allowed: set[str]) -> list[str]:
-    return sorted(set(label_categories(files)) & allowed)
+def first_open_milestone(repo: str) -> int:
+    items = gh_json(f"/repos/{repo}/milestones?state=open&per_page=1") or []
+    for item in items:
+        if item.get("number"):
+            return int(item["number"])
+    return 0
 
 
-def gh(method: str, path: str, payload: dict | None = None) -> int:
+def graphql(query: str, variables: dict | None = None) -> dict:
+    return gh("POST", "/graphql", {"query": query, "variables": variables or {}}) or {}
+
+
+def repo_project_id(repo: str) -> str:
+    owner, _, name = repo.partition("/")
+    data = graphql(
+        "query($owner:String!,$name:String!){repository(owner:$owner,name:$name){"
+        "projectsV2(first:1){nodes{id}}}}",
+        {"owner": owner, "name": name},
+    )
+    nodes = (((data.get("data") or {}).get("repository") or {}).get("projectsV2") or {}).get("nodes") or []
+    return str(nodes[0]["id"]) if nodes and nodes[0].get("id") else ""
+
+
+def add_to_project(project_id: str, content_id: str) -> None:
+    graphql(
+        "mutation($project:ID!,$content:ID!){addProjectV2ItemById("
+        "input:{projectId:$project,contentId:$content}){item{id}}}",
+        {"project": project_id, "content": content_id},
+    )
+
+
+def gh(method: str, path: str, payload: dict | None = None):
     req = urllib.request.Request(
         API + path,
         data=json.dumps(payload).encode() if payload else None,
@@ -108,14 +145,17 @@ def gh(method: str, path: str, payload: dict | None = None) -> int:
     )
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
-            resp.read()
-            return resp.status
+            body = resp.read()
+            return json.loads(body) if body else {}
     except urllib.error.HTTPError as exc:
-        return exc.code
+        print(f"::warning title=API {method} {path}::{exc.code}")
+        return None
+    except Exception as exc:
+        print(f"::warning title=API {method} {path}::{type(exc).__name__}")
+        return None
 
 
 def gh_json(path: str):
-    """读接口：拿不到就返回 None，元数据补不上不该让整步变红。"""
     req = urllib.request.Request(
         API + path,
         headers={
@@ -134,48 +174,52 @@ def main() -> int:
     with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as fh:
         event = json.load(fh)
 
-    pr = event.get("pull_request") or {}
-    if not pr:
-        print("skip: not a pull request event")
-        return 0
-
     repo = event["repository"]["full_name"]
-    number = pr["number"]
+    if event.get("pull_request"):
+        pr = event["pull_request"]
+        number = pr["number"]
+    elif (event.get("issue") or {}).get("pull_request") and event.get("comment"):
+        number = int(event["issue"]["number"])
+        pr = gh_json(f"/repos/{repo}/pulls/{number}") or {}
+    else:
+        print("skip: not a pull request or PR comment event")
+        return 0
+    if not pr:
+        print("skip: pull request detail unavailable")
+        return 0
 
     files = [f["filename"] for f in pr.get("_files") or []] or [
         f["filename"]
         for f in gh_json(f"/repos/{repo}/pulls/{number}/files?per_page=100") or []
     ]
-
-    labels = labels_for(files, repo_labels(repo))
-    current = current_labels(repo, number)
+    allowed = repo_labels(repo)
     linked = referenced_issue(pr)
+    wanted = set(label_categories(files)) | set(extra_labels(repo, pr, linked))
+    labels = sorted({allowed[name.lower()] for name in wanted if name.lower() in allowed})
+    current = current_labels(repo, number)
     owner = event["repository"]["owner"]["login"]
     author = str((pr.get("user") or {}).get("login") or "")
-    # 作者就是仓库里唯一的协作者时，请求自审会被 GitHub 直接拒（422
-    # Review cannot be requested from pull request author），只能留空
     want_reviewer = bool(author) and author != owner
-    # 比较统一按小写：标签名大小写不一致时不该出现「删掉再加回」的往返
+    managed_low = {m.lower() for m in MANAGED}
     want = {name.lower() for name in labels}
     have = {name.lower() for name in current}
+    milestone = first_open_milestone(repo)
+    project = repo_project_id(repo)
     plan = {
-        "repo": repo,
-        "pr": number,
-        "labels": labels,
+        "repo": repo, "pr": number, "labels": labels,
         "labels_to_add": [name for name in labels if name.lower() not in have],
-        "labels_to_drop": [
-            name for name in current if name.lower() in MANAGED and name.lower() not in want
-        ],
-        "assignee": owner,
-        "reviewer": owner if want_reviewer else None,
-        "linked_issue": linked,
+        "labels_to_drop": [name for name in current if name.lower() in managed_low and name.lower() not in want],
+        "assignee": owner, "reviewer": owner if want_reviewer else None,
+        "milestone": milestone, "project": bool(project), "linked_issue": linked,
     }
     print(json.dumps(plan, ensure_ascii=False, indent=2))
     if os.environ.get("DRY_RUN") == "1":
         return 0
 
-    # 先安排：受理人（以前这里被当成死代码删了，PR 侧栏一直是空的）
-    gh("PATCH", f"/repos/{repo}/issues/{number}", {"assignees": [owner]})
+    patch = {"assignees": [owner]}
+    if milestone:
+        patch["milestone"] = milestone
+    gh("PATCH", f"/repos/{repo}/issues/{number}", patch)
     for name in plan["labels_to_drop"]:
         gh("DELETE", f"/repos/{repo}/issues/{number}/labels/{urllib.parse.quote(name, safe='')}")
     if plan["labels_to_add"]:
@@ -184,17 +228,14 @@ def main() -> int:
         gh("POST", f"/repos/{repo}/pulls/{number}/requested_reviewers", {"reviewers": [owner]})
     else:
         print("::notice title=审查者留空::作者即唯一协作者，GitHub 不允许请求自己审查（422）")
+    if project and pr.get("node_id"):
+        add_to_project(project, pr["node_id"])
     if linked and linked not in closing_issues(pr.get("body") or ""):
         target = gh_json(f"/repos/{repo}/issues/{linked}")
-        # issues 接口对 PR 也返回数据，加一道判断：只关联真正的议题
         if target and not target.get("pull_request"):
             body = pr.get("body") or ""
-            gh(
-                "PATCH",
-                f"/repos/{repo}/pulls/{number}",
-                # 只追加一行，作者写的正文一个字不动
-                {"body": (body.rstrip() + f"\n\nFixes #{linked}").lstrip()},
-            )
+            gh("PATCH", f"/repos/{repo}/pulls/{number}",
+               {"body": (body.rstrip() + f"\n\nFixes #{linked}").lstrip()})
     return 0
 
 

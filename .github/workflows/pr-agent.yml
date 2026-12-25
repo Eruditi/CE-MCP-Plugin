@@ -1,21 +1,24 @@
 name: PR Agent
 
-# 自建评审：跑在本仓 Actions 里，模型走 OpenAI 兼容接口，地址与模型名由 Secrets 提供。
+# 新 PR 与 PR 的新更新／新回复：先补元数据，再评审。
 # key 只存在于仓库 Secrets（PR_AGENT_KEY），本文件里没有任何明文；没配 key 时直接跳过。
-#
-# 安全相关：
-# - action 钉死在 v0.51.0 的提交 SHA，不用 @main，避免上游被改后连带我们的 secret 一起跑
-# - 只跑本仓 PR：fork PR 的 workflow 拿不到 secrets（GitHub 机制），这里再加一层守卫省掉无效运行
-# - /review 等手动命令限定仓库所有者，避免路人评论消耗额度
+# action 钉死在 v0.51.0 的提交 SHA，不用 @main，避免上游被改后连带我们的 secret 一起跑。
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  issue_comment:
+    types: [created]
 
 jobs:
   pr_agent:
-    # 只跑本仓 PR
-    if: github.event.sender.type != 'Bot' && github.event.pull_request.head.repo.full_name == github.repository
+    # 只跑本仓 PR；普通回复触发元数据与继续评审，机器人自己发的 /review 只用来执行评审
+    if: >-
+      (github.event.sender.type != 'Bot' && (
+        (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+        (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.body != '/review')
+      )) ||
+      (github.event_name == 'issue_comment' && github.event.comment.body == '/review' && github.event.comment.user.login == 'github-actions[bot]')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -30,14 +33,12 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
-      # 先补元数据，再出评审：标签（按文件动态）+ 开发栏 issue 关联
       - name: 补 PR 元数据
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event.comment.body != '/review'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python .github/scripts/pr_metadata.py
 
-      # 没配 key 时必须看得见：以前是静默跳过，运行显示 success 但根本没评审（假绿）
       - name: 未配置 PR_AGENT_KEY
         if: env.PR_AGENT_KEY == ''
         run: |
@@ -45,30 +46,36 @@ jobs:
           echo "### ⚠️ 没有配置 PR_AGENT_KEY，本次没有评审意见" >> "$GITHUB_STEP_SUMMARY"
 
       - name: PR Agent
-        if: env.PR_AGENT_KEY != ''
+        if: env.PR_AGENT_KEY != '' && (github.event_name == 'pull_request' || github.event.comment.body == '/review')
         uses: the-pr-agent/pr-agent@e34269a5faca6de7c5ef29b0a8eee417ee3019d0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OPENAI__KEY: ${{ secrets.PR_AGENT_KEY }}
           OPENAI__API_BASE: ${{ secrets.LLM_API_BASE }}
-          # 模型与接口地址放在仓库 Secrets 里（LLM_MODEL / LLM_API_BASE），文件里不写死
           config.model: "openai/${{ secrets.LLM_MODEL }}"
-          # 自建模型不在 PR-Agent 的模型表里，必须显式给输入上限
           config.custom_model_max_tokens: "128000"
-          # 清空默认 fallback，避免超时后再去请求一个不存在的模型
           config.fallback_models: "[]"
-          # 显式关推理链（最快）；不设的话 PR-Agent 默认发 medium，6.8-flash 也能吃下（15.1s）
           config.reasoning_effort: "none"
-          # 提速：默认 num_retries=4 会让失败请求反复重试（实测单次运行挂到 8 分钟），
-          # ai_timeout 180→240（留出模型抖动余量），发现条目上限 6→4
           config.num_retries: "1"
           config.ai_timeout: "240"
           config.num_max_findings: "4"
-          # 评审输出用中文
           config.response_language: "zh-CN"
           github_action_config.auto_review: "true"
-          # improve 关闭：实测只出 review，improve 从未产出建议，关掉省一次模型调用；describe 保持关闭
           github_action_config.auto_describe: "false"
           github_action_config.auto_improve: "false"
-          # PR-Agent 默认跳过 synchronize，这里显式加上，PR 更新后才会重评
           github_action_config.pr_actions: '["opened", "reopened", "synchronize", "ready_for_review"]'
+
+      # 新回复时借评审机器人自己的 /review 命令入口触发一次重评，跑完删掉这条临时评论，不留噪音
+      - name: 请求继续评审
+        if: success() && github.event_name == 'issue_comment' && github.event.comment.body != '/review' && github.event.comment.user.type != 'Bot'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments" -f body="/review"
+
+      - name: 清理评审触发评论
+        if: always() && github.event_name == 'issue_comment' && github.event.comment.body == '/review' && github.event.comment.user.login == 'github-actions[bot]'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMENT: ${{ github.event.comment.id }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT" || true
