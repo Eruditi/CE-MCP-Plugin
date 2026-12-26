@@ -270,9 +270,11 @@ CE-MCP-Plugin/
 │   ├── test_relay.py        # TCP relay 测试
 │   └── test_pointer_parse.lua # 指针解析测试
 ├── docs/
-│   └── mcp-clients.md       # MCP 客户端接入配置（Claude Desktop / Cursor / Cline）
+│   ├── mcp-clients.md       # MCP 客户端接入配置（Claude Desktop / Cursor / Cline）
+│   ├── cases/               # 实战案例模板与征集说明
 ├── tests/
-│   └── test_issue_triage.py # Issue 自动分类测试
+│   ├── test_issue_triage.py # Issue 自动分类测试
+│   └── test_pr_linking.py   # PR 关联议题解析规则测试
 ├── CONTRIBUTING.md          # 贡献指南
 ├── README_EN.md             # 英文文档
 └── README.md                # 项目文档
