@@ -271,7 +271,7 @@ CE-MCP-Plugin/
 │   └── test_pointer_parse.lua # 指针解析测试
 ├── docs/
 │   ├── mcp-clients.md       # MCP 客户端接入配置（Claude Desktop / Cursor / Cline）
-│   ├── cases/               # 实战案例模板与征集说明
+│   └── cases/               # 实战案例模板与征集说明
 ├── tests/
 │   ├── test_issue_triage.py # Issue 自动分类测试
 │   └── test_pr_linking.py   # PR 关联议题解析规则测试
