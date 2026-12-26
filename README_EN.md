@@ -139,8 +139,25 @@ CE-MCP-Plugin/
 ├── CE-MCP-Plugin.sln        # Visual Studio solution
 ├── CE-MCP-Plugin.vcxproj    # Visual Studio project
 ├── .github/
-│   └── workflows/
-│       └── msbuild.yml      # GitHub Actions CI
+│   ├── workflows/
+│   │   ├── dependabot-review.yml # Dependabot PR review
+│   │   ├── issue-triage.yml  # issue labelling and first reply
+│   │   ├── msbuild.yml       # C plugin build and artifact upload
+│   │   ├── pr-agent.yml      # PR review
+│   │   └── python-check.yml  # Python syntax and lint
+│   ├── scripts/
+│   │   ├── issue_triage.py   # issue classification and reply script
+│   │   └── pr_metadata.py    # PR metadata reconciliation (labels/assignee/linked issue)
+│   ├── ISSUE_TEMPLATE/
+│   │   └── bug_report.yml    # bug report template
+│   ├── dependabot.yml        # dependency update config
+│   └── pull_request_template.md # PR template
+├── .coderabbit.yaml         # CodeRabbit review config
+├── .gitignore               # git ignore rules
+├── mcp.json                 # MCP plugin manifest (name, version, port)
+├── CODE_OF_CONDUCT.md       # code of conduct
+├── SECURITY.md              # security policy and vulnerability reporting
+├── LICENSE                  # MIT license
 ├── bla.cpp                  # sample helper file
 ├── bla.h                    # sample header
 ├── cepluginsdk.h            # Cheat Engine SDK header
@@ -157,7 +174,18 @@ CE-MCP-Plugin/
 │   ├── requirements.txt     # Python deps (mcp + pywin32)
 │   ├── requirements-tcp.txt # relay deps
 │   ├── test_mcp.py          # MCP server tests
+│   ├── test_manifest.py     # tool manifest test
+│   ├── test_relay.py        # TCP relay tests
 │   └── test_pointer_parse.lua # pointer parsing tests
+├── docs/
+│   ├── mcp-clients.md       # MCP client setup (Claude Desktop / Cursor / Cline)
+│   └── cases/               # case template and call for contributions
+│       └── README.md        # how to submit a case
+├── tests/
+│   ├── test_issue_triage.py # issue triage tests
+│   └── test_pr_linking.py   # PR-to-issue linking tests
+├── CONTRIBUTING.md          # contribution guide
+├── README_EN.md             # English docs
 └── README.md                # project docs (Chinese)
 ```
 
