@@ -244,12 +244,25 @@ CE-MCP-Plugin/
 ├── CE-MCP-Plugin.sln        # Visual Studio解决方案
 ├── CE-MCP-Plugin.vcxproj    # Visual Studio项目文件
 ├── .github/
-│   └── workflows/
-│       ├── issue-triage.yml  # Issue 自动分类与回复
-│       ├── msbuild.yml       # C 插件编译与产物上传
-│       ├── pr-agent.yml      # PR 自动评审
-│       └── python-check.yml  # Python 语法与 lint
+│   ├── workflows/
+│   │   ├── dependabot-review.yml # Dependabot PR 自动评审
+│   │   ├── issue-triage.yml  # Issue 自动分类与回复
+│   │   ├── msbuild.yml       # C 插件编译与产物上传
+│   │   ├── pr-agent.yml      # PR 自动评审
+│   │   └── python-check.yml  # Python 语法与 lint
+│   ├── scripts/
+│   │   ├── issue_triage.py   # Issue 分类与初步回复脚本
+│   │   └── pr_metadata.py    # PR 元数据对账脚本（标签/受理人/关联议题）
+│   ├── ISSUE_TEMPLATE/
+│   │   └── bug_report.yml    # Bug 报告模板
+│   ├── dependabot.yml        # 依赖更新配置
+│   └── pull_request_template.md # PR 模板
 ├── .coderabbit.yaml         # CodeRabbit 自动评审配置
+├── .gitignore               # Git 忽略规则
+├── mcp.json                 # MCP 插件清单（名称、版本、连接端口）
+├── CODE_OF_CONDUCT.md       # 行为准则
+├── SECURITY.md              # 安全策略与漏洞上报
+├── LICENSE                  # MIT 许可证
 ├── bla.cpp                  # 示例辅助文件
 ├── bla.h                    # 示例头文件
 ├── cepluginsdk.h            # Cheat Engine SDK头文件
@@ -272,6 +285,7 @@ CE-MCP-Plugin/
 ├── docs/
 │   ├── mcp-clients.md       # MCP 客户端接入配置（Claude Desktop / Cursor / Cline）
 │   └── cases/               # 实战案例模板与征集说明
+│       └── README.md        # 案例征集说明与提交格式
 ├── tests/
 │   ├── test_issue_triage.py # Issue 自动分类测试
 │   └── test_pr_linking.py   # PR 关联议题解析规则测试
