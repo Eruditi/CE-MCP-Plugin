@@ -86,6 +86,8 @@ The plugin implements **77 commands**. See the Chinese [README.md](README.md#指
 
 ## Usage
 
+> Connecting over MCP (stdio or TCP relay) to Claude Desktop, Cursor, Cline and other clients: see [docs/mcp-clients.md](docs/mcp-clients.md).
+
 ### 1. Point the plugin at your AI server
 
 The plugin connects to `127.0.0.1:8888` by default. To change it, edit these two variables in the source:
